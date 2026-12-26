@@ -4038,14 +4038,15 @@ main {
   max-width: 100vw !important;
   max-height: 100vh !important;
   overflow: hidden !important;
-  background: #000000 !important;
+  background: transparent !important;
+  perspective: 1600px;
   z-index: 2147483647 !important;
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
   opacity: 1;
   visibility: visible;
-  transition: opacity 0.55s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.55s ease;
+  transition: opacity 0.45s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.45s ease;
   pointer-events: auto !important;
 }
 
@@ -4059,17 +4060,229 @@ html.intro-dismissed .intro-overlay {
   display: none !important;
 }
 
-.intro-video-element {
+/* 3D Card-Gate Entry Wings */
+.intro-gate-wing {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  background: radial-gradient(circle at center, #0e1d35 0%, #050c18 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(16px, 3vw, 44px);
+  box-shadow: inset 0 0 80px rgba(0, 0, 0, 0.85);
+  transition: transform 1.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 1.3s ease;
+  will-change: transform;
+  backface-visibility: hidden;
+}
+
+.intro-gate-left {
+  left: 0;
+  transform-origin: left center;
+  border-right: 1px solid rgba(250, 204, 21, 0.35);
+}
+
+.intro-gate-right {
+  right: 0;
+  transform-origin: right center;
+  border-left: 1px solid rgba(250, 204, 21, 0.35);
+}
+
+.intro-gate-left.open {
+  transform: rotateY(-64deg) translateX(-104%);
+}
+
+.intro-gate-right.open {
+  transform: rotateY(64deg) translateX(104%);
+}
+
+.intro-gate-brass-seam {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: linear-gradient(180deg, transparent 5%, rgba(250, 204, 21, 0.8) 50%, transparent 95%);
+  box-shadow: 0 0 24px rgba(250, 204, 21, 0.45);
+}
+
+.intro-gate-left .intro-gate-brass-seam {
+  right: 0;
+}
+
+.intro-gate-right .intro-gate-brass-seam {
+  left: 0;
+}
+
+.intro-gate-grid {
+  width: 100%;
+  max-width: 460px;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: clamp(14px, 2.2vh, 24px);
+}
+
+.intro-gate-card {
+  position: relative;
+  height: clamp(150px, 28vh, 240px);
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  box-shadow: 0 18px 45px rgba(0, 0, 0, 0.65), 0 0 24px rgba(16, 185, 129, 0.14);
+  opacity: 0;
+  animation: introGateCardDeal 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  transition: transform 1.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.intro-gate-card-left.slot-top {
+  transform: translateX(-18px) rotate(-1.5deg);
+}
+
+.intro-gate-card-left.slot-bottom {
+  transform: translateX(12px) rotate(1.2deg);
+}
+
+.intro-gate-card-right.slot-top {
+  transform: translateX(18px) rotate(1.5deg);
+}
+
+.intro-gate-card-right.slot-bottom {
+  transform: translateX(-12px) rotate(-1.2deg);
+}
+
+.intro-gate-left.open .intro-gate-card-left {
+  transform: translateX(-40px) scale(0.96);
+}
+
+.intro-gate-right.open .intro-gate-card-right {
+  transform: translateX(40px) scale(0.96);
+}
+
+@keyframes introGateCardDeal {
+  0% {
+    opacity: 0;
+    transform: translateY(24px) scale(0.9);
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.intro-gate-card-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.intro-gate-card-scrim {
   position: absolute;
   inset: 0;
-  width: 100vw !important;
-  height: 100vh !important;
-  height: 100dvh !important;
-  object-fit: cover !important;
-  object-position: center !important;
-  display: block;
-  background: #000000;
+  background: linear-gradient(180deg, rgba(5, 12, 24, 0.08) 25%, rgba(5, 12, 24, 0.88) 100%);
+}
+
+.intro-gate-card-meta {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.intro-gate-card-title {
+  font-size: clamp(16px, 2vw, 20px);
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: -0.01em;
+}
+
+.intro-gate-card-sub {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #facc15;
+}
+
+/* Center Gate Crest Seal */
+.intro-gate-seal {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   pointer-events: none;
+  transition: transform 0.65s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.55s ease;
+}
+
+.intro-gate-seal.unlocked {
+  transform: scale(1.22);
+  opacity: 0;
+}
+
+.intro-gate-seal-ring {
+  position: absolute;
+  width: 220px;
+  height: 220px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(250, 204, 21, 0.55);
+  box-shadow: 0 0 40px rgba(250, 204, 21, 0.25), inset 0 0 28px rgba(16, 185, 129, 0.2);
+  animation: introCrestPulse 1.6s ease-in-out infinite;
+}
+
+.intro-gate-seal-core {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  background: rgba(5, 12, 24, 0.88);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  padding: 22px 28px;
+  border-radius: 24px;
+  border: 1px solid rgba(250, 204, 21, 0.5);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+}
+
+.intro-gate-seal-title {
+  margin-top: 10px;
+  font-size: clamp(20px, 3vw, 28px);
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: #ffffff;
+}
+
+.intro-gate-seal-sub {
+  margin-top: 4px;
+  font-family: var(--deva), 'Noto Sans Devanagari', sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  color: #facc15;
+  letter-spacing: 0.06em;
+}
+
+@media (max-width: 640px) {
+  .intro-gate-wing {
+    padding: 12px 10px;
+  }
+  .intro-gate-card {
+    height: 145px;
+    border-radius: 12px;
+  }
+  .intro-gate-card-meta {
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+  }
+  .intro-gate-seal-core {
+    padding: 16px 18px;
+  }
+  .intro-gate-seal-ring {
+    width: 175px;
+    height: 175px;
+  }
 }
 
 /* Top Right Controls Container for Intro (Sound Toggle + Skip Intro) */

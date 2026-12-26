@@ -6,28 +6,60 @@ import BrandLogo from '@/components/BrandLogo';
 import { usePathname } from 'next/navigation';
 
 const STORAGE_KEY = 'explore_pune_intro_shown';
-const SAFETY_TIMEOUT_MS = 6200;
+const GATE_OPEN_DELAY_MS = 850;
+const INTRO_FINISH_MS = 3200;
+const SAFETY_TIMEOUT_MS = 4500;
+
+interface GateCard {
+  title: string;
+  subtitle: string;
+  image: string;
+  side: 'left' | 'right';
+  slot: 'top' | 'bottom';
+}
+
+const GATE_CARDS: GateCard[] = [
+  {
+    title: 'Shaniwar Wada',
+    subtitle: 'Peshwa Citadel · 1732',
+    image: '/images/places/shaniwar-wada.jpg',
+    side: 'left',
+    slot: 'top',
+  },
+  {
+    title: 'Sinhagad Fort',
+    subtitle: 'Sahyadri Bastion · 1,312m',
+    image: '/images/places/sinhagad-fort.jpg',
+    side: 'left',
+    slot: 'bottom',
+  },
+  {
+    title: 'Aga Khan Palace',
+    subtitle: 'Heritage Monument · 1892',
+    image: '/images/places/aga-khan-palace.jpg',
+    side: 'right',
+    slot: 'top',
+  },
+  {
+    title: 'Pataleshwar Caves',
+    subtitle: 'Rashtrakuta Rock-Cut · 8th C',
+    image: '/images/places/pataleshwar-cave-temple.jpg',
+    side: 'right',
+    slot: 'bottom',
+  },
+];
 
 export default function IntroVideoOverlay() {
   const pathname = usePathname();
   const [mounted, setMounted] = useState(false);
-  const [introState, setIntroState] = useState<'playing' | 'fading' | 'none'>('playing');
-  const [isMuted, setIsMuted] = useState(true);
+  const [introState, setIntroState] = useState<'dealing' | 'opening' | 'fading' | 'none'>('dealing');
 
-  const videoRef = useRef<HTMLVideoElement>(null);
   const fadeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const finishTriggeredRef = useRef(false);
 
   const handleFinish = useCallback((immediate = false) => {
     if (finishTriggeredRef.current && !immediate) return;
     finishTriggeredRef.current = true;
-
-    if (videoRef.current) {
-      try {
-        videoRef.current.pause();
-        videoRef.current.muted = true;
-      } catch {}
-    }
 
     try {
       sessionStorage.setItem(STORAGE_KEY, 'true');
@@ -46,7 +78,7 @@ export default function IntroVideoOverlay() {
       try {
         document.documentElement.classList.remove('intro-active');
       } catch {}
-    }, 550);
+    }, 450);
   }, []);
 
   const handleSkip = useCallback(
@@ -115,67 +147,44 @@ export default function IntroVideoOverlay() {
       return;
     }
 
-    const v = videoRef.current;
-    if (v) {
-      // Attempt unmuted autoplay first; fall back gracefully to muted if browser blocks it
-      v.muted = false;
-      v.volume = 0.85;
-      const playPromise = v.play();
-      if (playPromise !== undefined) {
-        playPromise
-          .then(() => {
-            setIsMuted(false);
-          })
-          .catch(() => {
-            v.muted = true;
-            setIsMuted(true);
-            v.play().catch(() => {
-              handleFinish(true);
-            });
-          });
-      }
-    }
+    const openTimer = setTimeout(() => {
+      setIntroState((prev) => (prev === 'dealing' ? 'opening' : prev));
+    }, GATE_OPEN_DELAY_MS);
 
-    const fallbackTimer = setTimeout(() => {
+    const finishTimer = setTimeout(() => {
+      handleFinish(false);
+    }, INTRO_FINISH_MS);
+
+    const safetyTimer = setTimeout(() => {
       handleFinish(false);
     }, SAFETY_TIMEOUT_MS);
 
     return () => {
-      clearTimeout(fallbackTimer);
+      clearTimeout(openTimer);
+      clearTimeout(finishTimer);
+      clearTimeout(safetyTimer);
       if (fadeTimeoutRef.current) clearTimeout(fadeTimeoutRef.current);
-      if (v) {
-        try {
-          v.pause();
-        } catch {}
-      }
     };
   }, [handleFinish, pathname]);
-
-  const toggleSound = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    const v = videoRef.current;
-    if (!v) return;
-    if (isMuted) {
-      v.muted = false;
-      v.volume = 0.85;
-      setIsMuted(false);
-    } else {
-      v.muted = true;
-      setIsMuted(true);
-    }
-  };
 
   if (!mounted || introState === 'none') {
     return null;
   }
 
+  const isOpening = introState === 'opening' || introState === 'fading';
+  const leftCards = GATE_CARDS.filter((c) => c.side === 'left');
+  const rightCards = GATE_CARDS.filter((c) => c.side === 'right');
+
   const overlayContent = (
     <div
       id="explore-pune-intro-overlay"
-      className={`intro-overlay ${introState === 'fading' ? 'fading' : ''}`}
-      aria-label="Explore Pune Real Photography Cinematic Introduction"
+      className={`intro-overlay intro-gate-overlay ${isOpening ? 'gates-opening' : ''} ${
+        introState === 'fading' ? 'fading' : ''
+      }`}
+      aria-label="Explore Pune Card Gate Introduction"
       role="dialog"
       aria-modal="true"
+      onClick={handleSkip}
     >
       {/* Top-Left Brand Badge */}
       <div className="intro-brand-badge" aria-hidden="true">
@@ -185,17 +194,8 @@ export default function IntroVideoOverlay() {
         </span>
       </div>
 
-      {/* Top-Right Controls: Sound Toggle + Skip Intro */}
+      {/* Top-Right Skip Control */}
       <div className="intro-top-controls">
-        <button
-          type="button"
-          onClick={toggleSound}
-          className="intro-sound-btn"
-          aria-label={isMuted ? 'Turn Sound On' : 'Mute Sound'}
-        >
-          <span>{isMuted ? '🔇 SOUND OFF' : '🔊 SOUND ON'}</span>
-        </button>
-
         <button
           type="button"
           onClick={handleSkip}
@@ -207,19 +207,57 @@ export default function IntroVideoOverlay() {
         </button>
       </div>
 
-      {/* 8-Second Real Pune Photography Cinematic MP4 */}
-      <video
-        ref={videoRef}
-        src="/videos/explore-pune-intro.mp4"
-        poster="/videos/explore-pune-intro-poster.jpg"
-        autoPlay
-        muted={isMuted}
-        playsInline
-        preload="metadata"
-        onEnded={() => handleFinish(false)}
-        onError={() => handleFinish(true)}
-        className="intro-video-element"
-      />
+      {/* Left Gate Wing with Heritage Cards */}
+      <div className={`intro-gate-wing intro-gate-left ${isOpening ? 'open' : ''}`}>
+        <div className="intro-gate-grid">
+          {leftCards.map((card, idx) => (
+            <div
+              key={card.title}
+              className={`intro-gate-card intro-gate-card-left slot-${card.slot}`}
+              style={{ animationDelay: `${idx * 110}ms` }}
+            >
+              <img src={card.image} alt={card.title} className="intro-gate-card-img" />
+              <div className="intro-gate-card-scrim" />
+              <div className="intro-gate-card-meta">
+                <span className="intro-gate-card-title">{card.title}</span>
+                <span className="intro-gate-card-sub">{card.subtitle}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="intro-gate-brass-seam" aria-hidden="true" />
+      </div>
+
+      {/* Right Gate Wing with Heritage Cards */}
+      <div className={`intro-gate-wing intro-gate-right ${isOpening ? 'open' : ''}`}>
+        <div className="intro-gate-grid">
+          {rightCards.map((card, idx) => (
+            <div
+              key={card.title}
+              className={`intro-gate-card intro-gate-card-right slot-${card.slot}`}
+              style={{ animationDelay: `${(idx + 1) * 110}ms` }}
+            >
+              <img src={card.image} alt={card.title} className="intro-gate-card-img" />
+              <div className="intro-gate-card-scrim" />
+              <div className="intro-gate-card-meta">
+                <span className="intro-gate-card-title">{card.title}</span>
+                <span className="intro-gate-card-sub">{card.subtitle}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="intro-gate-brass-seam" aria-hidden="true" />
+      </div>
+
+      {/* Center Crest Seal that parts as the gates open */}
+      <div className={`intro-gate-seal ${isOpening ? 'unlocked' : ''}`} aria-hidden="true">
+        <div className="intro-gate-seal-ring" />
+        <div className="intro-gate-seal-core">
+          <BrandLogo size={54} withBadge alt="Explore Pune Crest" priority />
+          <div className="intro-gate-seal-title">EXPLORE PUNE</div>
+          <div className="intro-gate-seal-sub">पुणे दर्शनाचे प्रवेशद्वार</div>
+        </div>
+      </div>
     </div>
   );
 
