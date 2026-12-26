@@ -256,10 +256,34 @@ service cloud.firestore {
       allow delete: if isAuthenticated() && resource.data.user_id == request.auth.uid;
     }
 
-    // Group Trip Voting: handled exclusively by server-side Next.js API routes via Firebase Admin SDK.
-    // Deny all direct client-side Firestore SDK access to protect ownerSecretHash and poll documents.
+    // Group Trip Voting: supports server-side Firestore REST API persistence
+    // using unguessable 24-64 char poll tokens while preventing enumeration/deletion
+    // and enforcing immutable poll metadata on updates.
     match /trip_polls/{pollId} {
-      allow read, write: if false;
+      allow list, delete: if false;
+      allow get: if pollId.matches('^[A-Za-z0-9_-]{24,64}$');
+      allow create: if pollId.matches('^[A-Za-z0-9_-]{24,64}$') &&
+        request.resource.data.keys().hasAll(['token', 'title', 'stops', 'status', 'createdAt', 'expiresAt', 'ownerSecretHash', 'voters']) &&
+        request.resource.data.token == pollId &&
+        request.resource.data.title is string &&
+        request.resource.data.title.size() >= 2 &&
+        request.resource.data.title.size() <= 100 &&
+        request.resource.data.stops is list &&
+        request.resource.data.stops.size() >= 1 &&
+        request.resource.data.stops.size() <= 20 &&
+        request.resource.data.status == 'open' &&
+        request.resource.data.ownerSecretHash is string &&
+        request.resource.data.ownerSecretHash.size() == 64 &&
+        request.resource.data.voters is map;
+      allow update: if pollId.matches('^[A-Za-z0-9_-]{24,64}$') &&
+        request.resource.data.token == resource.data.token &&
+        request.resource.data.ownerSecretHash == resource.data.ownerSecretHash &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.expiresAt == resource.data.expiresAt &&
+        request.resource.data.title == resource.data.title &&
+        request.resource.data.stops == resource.data.stops &&
+        request.resource.data.status in ['open', 'closed'] &&
+        request.resource.data.voters is map;
 
       match /{document=**} {
         allow read, write: if false;

@@ -1,6 +1,5 @@
 import crypto from 'crypto';
 import { z } from 'zod';
-import { adminDb } from '@/lib/firebaseAdmin';
 
 export type VoteChoice = 'yes' | 'maybe' | 'no';
 
@@ -171,40 +170,130 @@ export function toPublicPollView(record: StoredPollRecord, now = new Date()): Pu
   };
 }
 
-function canUseFirestoreAdmin(): boolean {
-  return Boolean(
-    process.env.GOOGLE_APPLICATION_CREDENTIALS ||
-      process.env.FIREBASE_SERVICE_ACCOUNT_KEY ||
-      process.env.K_SERVICE ||
-      process.env.VERCEL
-  );
+function getFirestoreRestConfig(): { projectId: string; apiKey: string } | null {
+  if (process.env.NODE_ENV === 'test') return null;
+  const projectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || 'punetrail';
+  const apiKey = process.env.NEXT_PUBLIC_FIREBASE_API_KEY;
+  if (!projectId || !apiKey) return null;
+  return { projectId, apiKey };
+}
+
+type FirestoreValue =
+  | { stringValue: string }
+  | { integerValue: string }
+  | { doubleValue: number }
+  | { booleanValue: boolean }
+  | { nullValue: null }
+  | { arrayValue: { values?: FirestoreValue[] } }
+  | { mapValue: { fields?: Record<string, FirestoreValue> } };
+
+function toFirestoreValue(val: unknown): FirestoreValue {
+  if (val === null || val === undefined) return { nullValue: null };
+  if (typeof val === 'string') return { stringValue: val };
+  if (typeof val === 'boolean') return { booleanValue: val };
+  if (typeof val === 'number') {
+    return Number.isInteger(val) ? { integerValue: String(val) } : { doubleValue: val };
+  }
+  if (Array.isArray(val)) {
+    return { arrayValue: { values: val.map((item) => toFirestoreValue(item)) } };
+  }
+  if (typeof val === 'object') {
+    const fields: Record<string, FirestoreValue> = {};
+    for (const [k, v] of Object.entries(val as Record<string, unknown>)) {
+      if (v !== undefined) {
+        fields[k] = toFirestoreValue(v);
+      }
+    }
+    return { mapValue: { fields } };
+  }
+  return { stringValue: String(val) };
+}
+
+function fromFirestoreValue(val: FirestoreValue | undefined): unknown {
+  if (!val) return undefined;
+  if ('stringValue' in val) return val.stringValue;
+  if ('integerValue' in val) return Number(val.integerValue);
+  if ('doubleValue' in val) return val.doubleValue;
+  if ('booleanValue' in val) return val.booleanValue;
+  if ('nullValue' in val) return null;
+  if ('arrayValue' in val) {
+    return (val.arrayValue.values || []).map((v) => fromFirestoreValue(v));
+  }
+  if ('mapValue' in val) {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(val.mapValue.fields || {})) {
+      out[k] = fromFirestoreValue(v);
+    }
+    return out;
+  }
+  return undefined;
+}
+
+function toFirestoreFields(obj: Record<string, unknown>): Record<string, FirestoreValue> {
+  const fields: Record<string, FirestoreValue> = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (v !== undefined) {
+      fields[k] = toFirestoreValue(v);
+    }
+  }
+  return fields;
+}
+
+function fromFirestoreDoc(doc: { fields?: Record<string, FirestoreValue> }): StoredPollRecord {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(doc.fields || {})) {
+    out[k] = fromFirestoreValue(v);
+  }
+  return out as unknown as StoredPollRecord;
 }
 
 export async function savePollRecord(record: StoredPollRecord): Promise<void> {
   memoryPollStore.set(record.token, record);
-  if (!canUseFirestoreAdmin()) return;
+  const cfg = getFirestoreRestConfig();
+  if (!cfg) return;
 
-  try {
-    await adminDb.collection('trip_polls').doc(record.token).set(record);
-  } catch {
-    // Fallback remains active in memoryPollStore if Firestore is unreachable in dev
+  const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+    cfg.projectId
+  )}/databases/(default)/documents/trip_polls?documentId=${encodeURIComponent(
+    record.token
+  )}&key=${encodeURIComponent(cfg.apiKey)}`;
+
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      fields: toFirestoreFields(record as unknown as Record<string, unknown>),
+    }),
+    cache: 'no-store',
+  });
+
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new Error(`Firestore savePollRecord failed (${res.status}): ${text}`);
   }
 }
 
 export async function getPollRecord(token: string): Promise<StoredPollRecord | null> {
   if (!POLL_TOKEN_REGEX.test(token)) return null;
 
-  if (canUseFirestoreAdmin()) {
-    try {
-      const snap = await adminDb.collection('trip_polls').doc(token).get();
-      if (snap.exists) {
-        const data = snap.data() as StoredPollRecord;
-        memoryPollStore.set(token, data);
-        return data;
-      }
-    } catch {
-      // Fall back to memory store
+  const cfg = getFirestoreRestConfig();
+  if (cfg) {
+    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+      cfg.projectId
+    )}/databases/(default)/documents/trip_polls/${encodeURIComponent(
+      token
+    )}?key=${encodeURIComponent(cfg.apiKey)}`;
+
+    const res = await fetch(url, { cache: 'no-store' });
+    if (res.status === 404) return null;
+    if (res.ok) {
+      const doc = (await res.json()) as { fields?: Record<string, FirestoreValue> };
+      const data = fromFirestoreDoc(doc);
+      memoryPollStore.set(token, data);
+      return data;
     }
+    const text = await res.text().catch(() => '');
+    throw new Error(`Firestore getPollRecord failed (${res.status}): ${text}`);
   }
 
   return memoryPollStore.get(token) ?? null;
@@ -227,14 +316,30 @@ export async function upsertPollVote(
 
   memoryPollStore.set(token, updated);
 
-  if (canUseFirestoreAdmin()) {
-    try {
-      await adminDb
-        .collection('trip_polls')
-        .doc(token)
-        .update({ [`voters.${ballot.voterId}`]: ballot });
-    } catch {
-      // Fallback remains in memoryPollStore
+  const cfg = getFirestoreRestConfig();
+  if (cfg) {
+    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+      cfg.projectId
+    )}/databases/(default)/documents/trip_polls/${encodeURIComponent(
+      token
+    )}?updateMask.fieldPaths=voters&currentDocument.exists=true&key=${encodeURIComponent(
+      cfg.apiKey
+    )}`;
+
+    const res = await fetch(url, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fields: {
+          voters: toFirestoreValue(updated.voters),
+        },
+      }),
+      cache: 'no-store',
+    });
+
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      throw new Error(`Firestore upsertPollVote failed (${res.status}): ${text}`);
     }
   }
 
@@ -255,11 +360,30 @@ export async function updatePollStatus(
 
   memoryPollStore.set(token, updated);
 
-  if (canUseFirestoreAdmin()) {
-    try {
-      await adminDb.collection('trip_polls').doc(token).update({ status });
-    } catch {
-      // Fallback remains in memoryPollStore
+  const cfg = getFirestoreRestConfig();
+  if (cfg) {
+    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+      cfg.projectId
+    )}/databases/(default)/documents/trip_polls/${encodeURIComponent(
+      token
+    )}?updateMask.fieldPaths=status&currentDocument.exists=true&key=${encodeURIComponent(
+      cfg.apiKey
+    )}`;
+
+    const res = await fetch(url, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fields: {
+          status: toFirestoreValue(status),
+        },
+      }),
+      cache: 'no-store',
+    });
+
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      throw new Error(`Firestore updatePollStatus failed (${res.status}): ${text}`);
     }
   }
 
