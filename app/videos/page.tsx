@@ -33,18 +33,6 @@ const EXPLORE_PUNE_VIDEOS: VideoItem[] = [
     inLanguage: 'en-IN',
   },
   {
-    id: 'explore-pune-intro',
-    title: 'Explore Pune — Heritage, Forts and Smart Mobility Platform Tour',
-    description:
-      'Complete interactive guide to historic forts, Peshwa wadas, ancient temples, museums, and Sahyadri trails in Pune.',
-    contentUrl: `${SITE_URL}/videos/explore-pune-intro.mp4`,
-    thumbnailUrl: `${SITE_URL}/images/pune-map-hero.jpg`,
-    durationIso: 'PT30S',
-    durationLabel: '0:30',
-    uploadDate: '2026-10-20T12:00:00+05:30',
-    inLanguage: 'en-IN',
-  },
-  {
     id: 'explore-pune-ad-vertical',
     title: 'Explore Pune — Vertical Travel & Smart Transit Ad Reel',
     description:

@@ -34,14 +34,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       images: [`${baseUrl}/images/pune-map-hero.jpg`],
       videos: [
         {
-          title: 'Explore Pune — Heritage, Forts and Smart Mobility Platform Tour',
-          thumbnail_loc: `${baseUrl}/images/pune-map-hero.jpg`,
-          description: 'Complete interactive guide to historic forts, Peshwa wadas, ancient temples, museums, and Sahyadri trails in Pune.',
-          content_loc: `${baseUrl}/videos/explore-pune-intro.mp4`,
-          duration: 30,
-          family_friendly: 'yes',
-        },
-        {
           title: 'Explore Pune — Official 60s Travel &amp; Heritage Launch Film',
           thumbnail_loc: `${baseUrl}/images/pune-map-hero.jpg`,
           description: 'Official promotional film showcasing Pune heritage monuments, Sahyadri hill forts, 3D district atlas, and smart public transport on Explore Pune.',
