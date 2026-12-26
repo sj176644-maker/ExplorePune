@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getCachedPlacesData, getPlaceCatalogStats, projectPlaceCardSummary } from '@/lib/serverPlaces';
 import HomeExplorer from '@/components/HomeExplorer';
+import DestinationsSafetyBanner from '@/components/DestinationsSafetyBanner';
+import { isFeatureEnabled } from '@/lib/featureFlags';
 
 const { totalPublished: DEST_TOTAL } = getPlaceCatalogStats();
 
@@ -162,6 +164,7 @@ export default async function DestinationsPage({
         totalCount={count}
         isDestinationsPage={true}
       />
+      {isFeatureEnabled('safetyCalendar') && <DestinationsSafetyBanner />}
       {!term && (
         <section
           aria-label="Complete Pune Destinations Directory"

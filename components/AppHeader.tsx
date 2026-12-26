@@ -19,9 +19,7 @@ import {
   HelpCircle,
   MapPin,
   Sparkles,
-  Calendar,
 } from 'lucide-react';
-import { isFeatureEnabled } from '@/lib/featureFlags';
 import { useLanguage } from '@/lib/LanguageContext';
 import LanguageToggle from '@/components/LanguageToggle';
 import ThemeToggle from '@/components/ThemeToggle';
@@ -40,9 +38,6 @@ export default function AppHeader() {
     { href: '/destinations', label: isMr ? 'सर्व ठिकाणे' : 'Destinations', Icon: MapPin },
     { href: '/journey', label: t('nav.journey') || (isMr ? 'माझी सफर' : 'My Journey'), Icon: Footprints },
     { href: '/planner', label: t('nav.planner'), Icon: Route },
-    ...(isFeatureEnabled('safetyCalendar')
-      ? [{ href: '/calendar', label: isMr ? 'सुरक्षा' : 'Safety', Icon: Calendar }]
-      : []),
     { href: '/experience', label: isMr ? 'अनुभव ३डी' : 'Experience', Icon: Sparkles },
     { href: '/community', label: isMr ? 'समुदाय' : 'Community', Icon: Users },
     { href: '/milestones', label: t('nav.milestones'), Icon: Award },
