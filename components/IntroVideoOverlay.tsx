@@ -6,7 +6,7 @@ import BrandLogo from '@/components/BrandLogo';
 import { usePathname } from 'next/navigation';
 
 const STORAGE_KEY = 'explore_pune_intro_shown';
-const SAFETY_TIMEOUT_MS = 9500;
+const SAFETY_TIMEOUT_MS = 6200;
 
 export default function IntroVideoOverlay() {
   const pathname = usePathname();
