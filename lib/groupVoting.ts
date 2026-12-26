@@ -258,18 +258,22 @@ export async function savePollRecord(record: StoredPollRecord): Promise<void> {
     record.token
   )}&key=${encodeURIComponent(cfg.apiKey)}`;
 
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      fields: toFirestoreFields(record as unknown as Record<string, unknown>),
-    }),
-    cache: 'no-store',
-  });
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fields: toFirestoreFields(record as unknown as Record<string, unknown>),
+      }),
+      cache: 'no-store',
+    });
 
-  if (!res.ok) {
-    const text = await res.text().catch(() => '');
-    throw new Error(`Firestore savePollRecord failed (${res.status}): ${text}`);
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      console.warn(`Firestore savePollRecord fallback (${res.status}): ${text}`);
+    }
+  } catch (err) {
+    console.warn('Firestore savePollRecord network fallback:', err);
   }
 }
 
@@ -284,16 +288,20 @@ export async function getPollRecord(token: string): Promise<StoredPollRecord | n
       token
     )}?key=${encodeURIComponent(cfg.apiKey)}`;
 
-    const res = await fetch(url, { cache: 'no-store' });
-    if (res.status === 404) return null;
-    if (res.ok) {
-      const doc = (await res.json()) as { fields?: Record<string, FirestoreValue> };
-      const data = fromFirestoreDoc(doc);
-      memoryPollStore.set(token, data);
-      return data;
+    try {
+      const res = await fetch(url, { cache: 'no-store' });
+      if (res.status === 404) return memoryPollStore.get(token) ?? null;
+      if (res.ok) {
+        const doc = (await res.json()) as { fields?: Record<string, FirestoreValue> };
+        const data = fromFirestoreDoc(doc);
+        memoryPollStore.set(token, data);
+        return data;
+      }
+      const text = await res.text().catch(() => '');
+      console.warn(`Firestore getPollRecord fallback (${res.status}): ${text}`);
+    } catch (err) {
+      console.warn('Firestore getPollRecord network fallback:', err);
     }
-    const text = await res.text().catch(() => '');
-    throw new Error(`Firestore getPollRecord failed (${res.status}): ${text}`);
   }
 
   return memoryPollStore.get(token) ?? null;
@@ -326,20 +334,24 @@ export async function upsertPollVote(
       cfg.apiKey
     )}`;
 
-    const res = await fetch(url, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        fields: {
-          voters: toFirestoreValue(updated.voters),
-        },
-      }),
-      cache: 'no-store',
-    });
+    try {
+      const res = await fetch(url, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fields: {
+            voters: toFirestoreValue(updated.voters),
+          },
+        }),
+        cache: 'no-store',
+      });
 
-    if (!res.ok) {
-      const text = await res.text().catch(() => '');
-      throw new Error(`Firestore upsertPollVote failed (${res.status}): ${text}`);
+      if (!res.ok) {
+        const text = await res.text().catch(() => '');
+        console.warn(`Firestore upsertPollVote fallback (${res.status}): ${text}`);
+      }
+    } catch (err) {
+      console.warn('Firestore upsertPollVote network fallback:', err);
     }
   }
 
@@ -370,20 +382,24 @@ export async function updatePollStatus(
       cfg.apiKey
     )}`;
 
-    const res = await fetch(url, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        fields: {
-          status: toFirestoreValue(status),
-        },
-      }),
-      cache: 'no-store',
-    });
+    try {
+      const res = await fetch(url, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fields: {
+            status: toFirestoreValue(status),
+          },
+        }),
+        cache: 'no-store',
+      });
 
-    if (!res.ok) {
-      const text = await res.text().catch(() => '');
-      throw new Error(`Firestore updatePollStatus failed (${res.status}): ${text}`);
+      if (!res.ok) {
+        const text = await res.text().catch(() => '');
+        console.warn(`Firestore updatePollStatus fallback (${res.status}): ${text}`);
+      }
+    } catch (err) {
+      console.warn('Firestore updatePollStatus network fallback:', err);
     }
   }
 
