@@ -159,6 +159,7 @@ const PUNE_3D_MODEL_STYLE: maplibregl.StyleSpecification = {
 // Real Satellite Hybrid Style
 const SATELLITE_HYBRID_STYLE: maplibregl.StyleSpecification = {
   version: 8,
+  glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
   sources: {
     'esri-satellite': {
       type: 'raster',
@@ -1063,19 +1064,21 @@ const LivePuneDistrictMap = forwardRef<DistrictMapHandle, LivePuneDistrictMapPro
           });
         } catch {}
 
-        // Taluka labels hidden from permanent map surface (shown on hover tooltip & selection panel)
+        // Clean single-point Taluka labels centered on each Taluka polygon
         map.addLayer({
           id: 'pune-talukas-labels',
           type: 'symbol',
           source: 'pune-taluka-centroids-source',
           layout: {
-            visibility: 'none',
-            'text-field': ['get', lang === 'mr' ? 'nameMr' : 'name'],
+            visibility: 'visible',
+            'text-field': ['get', lang === 'mr' ? 'nameMr' : 'shortName'],
             'text-font': ['Noto Sans Regular'],
-            'text-size': 11.5,
+            'text-size': ['interpolate', ['linear'], ['zoom'], 8.5, 10, 10.5, 12.5, 13, 14],
             'text-transform': 'uppercase',
             'text-letter-spacing': 0.08,
-            'text-allow-overlap': true,
+            'text-anchor': 'center',
+            'text-padding': 6,
+            'text-allow-overlap': false,
           },
           paint: {
             'text-color': '#fef08a',
@@ -1489,6 +1492,7 @@ const LivePuneDistrictMap = forwardRef<DistrictMapHandle, LivePuneDistrictMapPro
       setVisibility('pune-district-stroke', layerState.districtBoundary);
       setVisibility('pune-talukas-fill', layerState.talukaBoundaries);
       setVisibility('pune-talukas-stroke', layerState.talukaBoundaries);
+      setVisibility('pune-talukas-labels', layerState.talukaBoundaries);
       setVisibility('pune-rivers-polygons', layerState.rivers);
       setVisibility('pune-rivers-lines', layerState.rivers);
       setVisibility('pune-highways-lines', layerState.highways);
@@ -1500,10 +1504,18 @@ const LivePuneDistrictMap = forwardRef<DistrictMapHandle, LivePuneDistrictMapPro
       });
     }, [layerState, isMapLoaded]);
 
-    // 5. Update Taluka Highlight Filter
+    // 5. Update Taluka Highlight Filter & Label Language
     useEffect(() => {
       const map = mapRef.current;
       if (!map || !isMapLoaded) return;
+
+      if (map.getLayer('pune-talukas-labels')) {
+        map.setLayoutProperty(
+          'pune-talukas-labels',
+          'text-field',
+          ['get', lang === 'mr' ? 'nameMr' : 'shortName']
+        );
+      }
 
       const filter: any =
         selectedTaluka && selectedTaluka !== 'all' ? ['==', 'id', selectedTaluka] : ['==', 'id', ''];

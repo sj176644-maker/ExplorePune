@@ -604,7 +604,8 @@ export function getPuneTalukaCentroidsGeoJson(): GeoJSON.FeatureCollection {
       properties: {
         id: t.id,
         name: t.nameEn,
-        nameMr: t.nameMr,
+        shortName: t.nameEn.replace(/\s+Taluka$/i, ''),
+        nameMr: t.nameMr.replace(/\s+तालुका$/i, ''),
       },
     })),
   };
