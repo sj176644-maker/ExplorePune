@@ -6,6 +6,7 @@ import { Cookie, Share2 } from 'lucide-react';
 import BrandLogo from '@/components/BrandLogo';
 import { useLanguage } from '@/lib/LanguageContext';
 import { openCookiePreferencesModal } from '@/lib/cookies';
+import { isFeatureEnabled } from '@/lib/featureFlags';
 
 export default function AppFooter() {
   const { t, isMr } = useLanguage();
@@ -61,6 +62,9 @@ export default function AppFooter() {
           <Link href="/videos">{isMr ? 'व्हिडिओ' : 'Videos'}</Link>
           <Link href="/journey">{t('nav.journey') || (isMr ? 'माझी सफर' : 'My Journey')}</Link>
           <Link href="/planner">{t('nav.planner')}</Link>
+          {isFeatureEnabled('safetyCalendar') && (
+            <Link href="/calendar">{isMr ? 'सुरक्षा दिनदर्शिका' : 'Safety Calendar'}</Link>
+          )}
           <Link href="/community">{isMr ? 'समुदाय' : 'Community'}</Link>
           <Link href="/milestones">{t('nav.milestones')}</Link>
           <Link href="/blogs">{t('nav.blogs')}</Link>

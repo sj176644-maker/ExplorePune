@@ -100,6 +100,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.9,
     },
     {
+      url: `${baseUrl}/calendar`,
+      lastModified: auditReleaseDate,
+      changeFrequency: 'daily',
+      priority: 0.85,
+    },
+    {
       url: `${baseUrl}/pmpml`,
       lastModified: auditReleaseDate,
       changeFrequency: 'weekly',
