@@ -10,19 +10,11 @@ describe('Explore Pune — Advanced Performance, Security & WebGL Quality Audit'
   const geocodingPath = path.join(rootDir, 'lib/services/GeocodingService.ts');
 
   describe('1. Code Splitting & Lazy Loading (Bundle Optimization)', () => {
-    it('verifies non-critical modals are lazy-loaded via next/dynamic', () => {
+    it('verifies heavy WebGL map is lazy-loaded via next/dynamic', () => {
       const pageCode = fs.readFileSync(pagePath, 'utf8');
 
-      // Verify dynamic imports
-      expect(pageCode).toContain("const DiscoveryMissionsModal = dynamic(");
-      expect(pageCode).toContain("const AchievementsModal = dynamic(");
-      expect(pageCode).toContain("const DistrictDirectoryTable = dynamic(");
-      expect(pageCode).toContain("const ExploreAnywhereModal = dynamic(");
-      expect(pageCode).toContain("const GpsPermissionModal = dynamic(");
-      expect(pageCode).toContain("const MapIntro = dynamic(");
-
-      // Verify ssr: false is set for client modals
-      expect(pageCode).toContain("{ ssr: false }");
+      expect(pageCode).toContain('const LivePuneDistrictMap = dynamic(');
+      expect(pageCode).toContain('ssr: false');
     });
 
     it('verifies search query is debounced to eliminate keystroke DOM thrashing', () => {
@@ -34,7 +26,6 @@ describe('Explore Pune — Advanced Performance, Security & WebGL Quality Audit'
 
     it('verifies mouse move and camera dispatches are decoupled from root page re-renders', () => {
       const pageCode = fs.readFileSync(pagePath, 'utf8');
-      // Verify cursorLat/cursorLng state updates are removed from mousemove
       expect(pageCode).not.toContain('setCursorLat(lat)');
       expect(pageCode).not.toContain('setCursorLng(lng)');
     });

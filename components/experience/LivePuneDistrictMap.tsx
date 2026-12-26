@@ -993,29 +993,43 @@ const LivePuneDistrictMap = forwardRef<DistrictMapHandle, LivePuneDistrictMapPro
           },
         });
 
-        // Outer neon glow halo for selected Taluka partition
+        // Outer ambient golden bloom for selected Taluka partition
+        map.addLayer({
+          id: 'pune-taluka-highlight-bloom',
+          type: 'line',
+          source: 'pune-talukas-source',
+          filter: ['==', 'id', ''],
+          paint: {
+            'line-color': '#f59e0b',
+            'line-width': 24,
+            'line-blur': 14,
+            'line-opacity': 0.52,
+          },
+        });
+
+        // Mid radiant glow halo for selected Taluka partition
         map.addLayer({
           id: 'pune-taluka-highlight-glow',
           type: 'line',
           source: 'pune-talukas-source',
           filter: ['==', 'id', ''],
           paint: {
-            'line-color': '#34d399',
-            'line-width': 14,
-            'line-blur': 8,
-            'line-opacity': 0.85,
+            'line-color': '#fbbf24',
+            'line-width': 12,
+            'line-blur': 5,
+            'line-opacity': 0.88,
           },
         });
 
-        // Highlight selected taluka boundary with Laser Pulse
+        // Highlight selected taluka boundary fill
         map.addLayer({
           id: 'pune-taluka-highlight-fill',
           type: 'fill',
           source: 'pune-talukas-source',
           filter: ['==', 'id', ''],
           paint: {
-            'fill-color': '#10b981',
-            'fill-opacity': 0.28,
+            'fill-color': '#f59e0b',
+            'fill-opacity': 0.18,
           },
         });
 
@@ -1025,8 +1039,8 @@ const LivePuneDistrictMap = forwardRef<DistrictMapHandle, LivePuneDistrictMapPro
           source: 'pune-talukas-source',
           filter: ['==', 'id', ''],
           paint: {
-            'line-color': '#6ee7b7',
-            'line-width': 3.5,
+            'line-color': '#fef08a',
+            'line-width': 3.4,
             'line-opacity': 1,
           },
         });
@@ -1049,13 +1063,13 @@ const LivePuneDistrictMap = forwardRef<DistrictMapHandle, LivePuneDistrictMapPro
           });
         } catch {}
 
-        // GPU-rendered Taluka Partition Labels (1 clean label per Taluka)
+        // Taluka labels hidden from permanent map surface (shown on hover tooltip & selection panel)
         map.addLayer({
           id: 'pune-talukas-labels',
           type: 'symbol',
           source: 'pune-taluka-centroids-source',
           layout: {
-            visibility: layerState.talukaBoundaries ? 'visible' : 'none',
+            visibility: 'none',
             'text-field': ['get', lang === 'mr' ? 'nameMr' : 'name'],
             'text-font': ['Noto Sans Regular'],
             'text-size': 11.5,
@@ -1505,6 +1519,29 @@ const LivePuneDistrictMap = forwardRef<DistrictMapHandle, LivePuneDistrictMapPro
       if (map.getLayer('pune-taluka-highlight-glow')) {
         map.setFilter('pune-taluka-highlight-glow', filter);
       }
+      if (map.getLayer('pune-taluka-highlight-bloom')) {
+        map.setFilter('pune-taluka-highlight-bloom', filter);
+      }
+
+      if (!selectedTaluka || selectedTaluka === 'all') return;
+
+      // Subtle breathing glow animation on the selected taluka border
+      let phase = 0;
+      const pulseTimer = setInterval(() => {
+        phase += 0.22;
+        const wave = 0.5 + 0.5 * Math.sin(phase);
+        try {
+          if (map.getLayer('pune-taluka-highlight-bloom')) {
+            map.setPaintProperty('pune-taluka-highlight-bloom', 'line-opacity', 0.35 + wave * 0.32);
+            map.setPaintProperty('pune-taluka-highlight-bloom', 'line-width', 20 + wave * 8);
+          }
+          if (map.getLayer('pune-taluka-highlight-glow')) {
+            map.setPaintProperty('pune-taluka-highlight-glow', 'line-opacity', 0.72 + wave * 0.26);
+          }
+        } catch {}
+      }, 90);
+
+      return () => clearInterval(pulseTimer);
     }, [selectedTaluka, isMapLoaded]);
 
     // 6. Sync 3D Perspective & Camera Pitch when is3d changes

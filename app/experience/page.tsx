@@ -3,160 +3,83 @@
 
 import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import { useLanguage } from '@/lib/LanguageContext';
-import { getAllPlaces, getPlaceBySlug } from '@/lib/experience/selectors';
+import { getAllPlaces } from '@/lib/experience/selectors';
 import { ExperiencePlace } from '@/lib/experience/types';
 import {
-  MapStyleKey,
-  DISTRICT_TOUR_STOPS,
-  STORY_TRAILS,
-  StoryTrail,
   PUNE_TALUKAS,
-  calculateDistanceKm,
+  getTalukaOrRegion,
+  MapStyleKey,
 } from '@/lib/experience/puneDistrictData';
-import { MapLayerState, TimeOfDayKey } from '@/components/experience/DistrictMapControls';
-import { ambientAudio } from '@/lib/experience/ambientAudio';
+import type { MapLayerState } from '@/components/experience/DistrictMapControls';
+import type { DistrictMapHandle } from '@/components/experience/LivePuneDistrictMap';
+import { openDirectionsModal } from '@/lib/navigationService';
 import {
-  fetchRealRoadRoute,
-  fetchMultiStopRoute,
-  checkArrivalThreshold,
-  NavigationTravelMode,
-  NavigationRouteResult,
-  DeviceGpsState,
-  INITIAL_GPS_STATE,
-} from '@/lib/experience/navigationEngine';
-import { LocationAccuracyService } from '@/lib/services/LocationAccuracyService';
-import { LocationPermissionService } from '@/lib/services/LocationPermissionService';
-import { PuneLocality } from '@/lib/userLocation';
+  Compass,
+  Search,
+  RotateCcw,
+  Maximize2,
+  Minimize2,
+  MapPin,
+  Clock,
+  Ticket,
+  Navigation,
+  ExternalLink,
+  X,
+  Layers,
+  Footprints,
+} from 'lucide-react';
 import './experience.css';
 
-// Dynamic import for WebGL Map to avoid SSR overhead
 const LivePuneDistrictMap = dynamic(
   () => import('@/components/experience/LivePuneDistrictMap'),
   {
     ssr: false,
     loading: () => (
-      <div className="w-full h-full min-h-[600px] flex flex-col items-center justify-center bg-zinc-950 text-white/70">
-        <div className="w-10 h-10 border-2 border-emerald-500/20 border-t-emerald-400 rounded-full animate-spin mb-4" />
-        <p className="text-xs uppercase tracking-widest text-emerald-400 font-sans font-semibold">
-          Loading Pune District Open-World 3D Map...
-        </p>
+      <div className="w-full h-full flex flex-col items-center justify-center bg-slate-950 text-slate-300 gap-3">
+        <div className="w-10 h-10 rounded-full border-2 border-amber-400 border-t-transparent animate-spin" />
+        <p className="text-sm font-medium">Loading Pune District Atlas…</p>
       </div>
     ),
   }
 );
 
-// Lazy-load non-critical modals and heavy secondary components on demand
-const GpsPermissionModal = dynamic(
-  () => import('@/components/experience/GpsPermissionModal'),
-  { ssr: false }
-);
-const DiscoveryMissionsModal = dynamic(
-  () => import('@/components/experience/DiscoveryMissionsModal'),
-  { ssr: false }
-);
-const AchievementsModal = dynamic(
-  () => import('@/components/experience/AchievementsModal'),
-  { ssr: false }
-);
-const DistrictDirectoryTable = dynamic(
-  () => import('@/components/experience/DistrictDirectoryTable'),
-  { ssr: false }
-);
-const ExploreAnywhereModal = dynamic(
-  () => import('@/components/experience/ExploreAnywhereModal'),
-  { ssr: false }
-);
-const MapIntro = dynamic(
-  () => import('@/components/experience/MapIntro'),
-  { ssr: false }
-);
+const CATEGORY_PILLS = [
+  { id: 'all', en: 'All', mr: 'सर्व' },
+  { id: 'forts', en: 'Forts', mr: 'किल्ले' },
+  { id: 'heritage', en: 'Heritage', mr: 'वारसा' },
+  { id: 'temples', en: 'Temples', mr: 'मंदिरे' },
+  { id: 'nature', en: 'Nature', mr: 'निसर्ग' },
+  { id: 'museums', en: 'Museums', mr: 'संग्रहालये' },
+  { id: 'parks', en: 'Parks', mr: 'उद्याने' },
+  { id: 'food', en: 'Food', mr: 'खाद्यपदार्थ' },
+];
 
-import type { DistrictMapHandle } from '@/components/experience/LivePuneDistrictMap';
-import type { DiscoveryMission } from '@/components/experience/DiscoveryMissionsModal';
-import GameHUD, { GameMapMode, CameraModeKey } from '@/components/experience/GameHUD';
-import GameMinimap from '@/components/experience/GameMinimap';
-import GameControlsHUD from '@/components/experience/GameControlsHUD';
-import GameWaypointBar from '@/components/experience/GameWaypointBar';
-import AchievementToast from '@/components/experience/AchievementToast';
-import GameNotificationBanner, { GameNotification } from '@/components/experience/GameNotificationBanner';
-import DistrictRegionBar from '@/components/experience/DistrictRegionBar';
-import DistrictControlPanel from '@/components/experience/DistrictControlPanel';
-import DistrictLocationDrawer from '@/components/experience/DistrictLocationDrawer';
-import DistrictTourController from '@/components/experience/DistrictTourController';
-import ExperienceEditorialSections from '@/components/experience/ExperienceEditorialSections';
-import ExperienceTopBar from '@/components/experience/ExperienceTopBar';
-import TalukaInfoPanel from '@/components/experience/TalukaInfoPanel';
-import { getTalukaEnrichedDetails } from '@/lib/experience/talukaShowcaseData';
-import {
-  Plus,
-  Minus,
-  RotateCcw,
-  Maximize2,
-  Volume2,
-  VolumeX,
-  Navigation as NavIcon,
-  Satellite,
-  Mountain,
-  Moon,
-  Search,
-  X,
-  Play,
-} from 'lucide-react';
-import {
-  loadExplorationProfile,
-  recordPlaceVisit,
-  recordMissionCompleted,
-  recordMissionStopProgress,
-  ExplorationAchievement,
-  UserExplorationProfile,
-  MASTER_ACHIEVEMENTS,
-} from '@/lib/experience/achievements';
+const MAP_MODES: Array<{ key: MapStyleKey; en: string; mr: string }> = [
+  { key: 'dark', en: 'Atlas', mr: 'नकाशा' },
+  { key: 'satellite', en: 'Satellite', mr: 'सॅटेलाइट' },
+  { key: 'topo', en: 'Terrain', mr: 'भूरूप' },
+  { key: 'model', en: '3D Terrain', mr: '३डी भूभाग' },
+];
 
 export default function ExperiencePage() {
-  const { lang, isMr } = useLanguage();
+  const { lang } = useLanguage();
+  const isMr = lang === 'mr';
+
+  const allPlaces = useMemo(() => getAllPlaces(), []);
   const mapRef = useRef<DistrictMapHandle | null>(null);
+  const mapStageRef = useRef<HTMLDivElement | null>(null);
 
-  // Opening Intro state (defaults to false so users immediately access the live map)
-  const [showIntro, setShowIntro] = useState<boolean>(false);
-
-  // Basemap & Open-World Map Mode states
-  const [mapMode, setMapMode] = useState<GameMapMode>('open-world');
-  const [cameraMode, setCameraMode] = useState<CameraModeKey>('explorer');
-  const [currentStyle, setCurrentStyle] = useState<MapStyleKey>('model');
-  const [timeOfDay, setTimeOfDay] = useState<TimeOfDayKey>('auto');
-  const [liveIstTimeOfDay, setLiveIstTimeOfDay] = useState<'morning' | 'afternoon' | 'sunset' | 'night'>('afternoon');
-  const [isHistoricalMode, setIsHistoricalMode] = useState<boolean>(false);
-
-  // Sync real-time Pune (Asia/Kolkata) lighting every minute when in Live ('auto') mode
-  useEffect(() => {
-    const computePuneTod = (): 'morning' | 'afternoon' | 'sunset' | 'night' => {
-      try {
-        const hourStr = new Intl.DateTimeFormat('en-US', {
-          timeZone: 'Asia/Kolkata',
-          hour: 'numeric',
-          hour12: false,
-        }).format(new Date());
-        const hour = parseInt(hourStr, 10) % 24;
-        if (hour >= 5 && hour < 8) return 'morning';
-        if (hour >= 8 && hour < 17) return 'afternoon';
-        if (hour >= 17 && hour < 19) return 'sunset';
-        return 'night';
-      } catch {
-        return 'afternoon';
-      }
-    };
-    setLiveIstTimeOfDay(computePuneTod());
-    const id = setInterval(() => {
-      setLiveIstTimeOfDay(computePuneTod());
-    }, 60_000);
-    return () => clearInterval(id);
-  }, []);
-
-  const effectiveTimeOfDay: TimeOfDayKey =
-    timeOfDay === 'auto' ? liveIstTimeOfDay : timeOfDay;
-  const [is3d, setIs3d] = useState<boolean>(true);
-  const [mapUiMode, setMapUiMode] = useState<'explorer' | 'radar'>('explorer');
+  const [currentStyle, setCurrentStyle] = useState<MapStyleKey>('dark');
+  const [is3d, setIs3d] = useState(true);
+  const [selectedCategory, setSelectedCategory] = useState('all');
+  const [selectedTaluka, setSelectedTaluka] = useState('all');
+  const [selectedPlace, setSelectedPlace] = useState<ExperiencePlace | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
+  const [hoverTaluka, setHoverTaluka] = useState<{ talukaId: string; x: number; y: number } | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
   const [layerState, setLayerState] = useState<MapLayerState>({
     districtBoundary: true,
@@ -166,15 +89,7 @@ export default function ExperiencePage() {
     markers: true,
   });
 
-  // Discovery & Selection states
-  const [selectedPlace, setSelectedPlace] = useState<ExperiencePlace | null>(null);
-  const [selectedCategory, setSelectedCategory] = useState<string>('all');
-  const [selectedTaluka, setSelectedTaluka] = useState<string>('all');
-  const [hoveredTaluka, setHoveredTaluka] = useState<{ talukaId: string; x: number; y: number } | null>(null);
-  const [searchQuery, setSearchQuery] = useState<string>('');
-  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState<string>('');
-
-  // Debounce search query to prevent DOM marker thrashing during typing
+  // Debounce search input to prevent map thrashing
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedSearchQuery(searchQuery);
@@ -182,1527 +97,538 @@ export default function ExperiencePage() {
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  const [isCollapsed, setIsCollapsed] = useState<boolean>(true); // Default collapsed for 95% unoccluded 3D map!
-  const [isRegionsOpen, setIsRegionsOpen] = useState<boolean>(false); // Clean sky by default; toggleable from HUD
-
-  // GTA GPS Waypoint & Real Road Route state
-  const [waypointPlace, setWaypointPlace] = useState<ExperiencePlace | null>(null);
-  const [travelMode, setTravelMode] = useState<NavigationTravelMode>('driving');
-  const [routeResult, setRouteResult] = useState<NavigationRouteResult | null>(null);
-  const [isRoutingLoading, setIsRoutingLoading] = useState<boolean>(false);
-  const [isArrived, setIsArrived] = useState<boolean>(false);
-
-  // Professional Device GPS State
-  const [deviceGps, setDeviceGps] = useState<DeviceGpsState>(INITIAL_GPS_STATE);
-  const [isGpsModalOpen, setIsGpsModalOpen] = useState<boolean>(false);
-  const gpsWatchIdRef = useRef<number | null>(null);
-
-  // Discovery Missions state
-  const [isMissionsModalOpen, setIsMissionsModalOpen] = useState<boolean>(false);
-  const [activeMission, setActiveMission] = useState<DiscoveryMission | null>(null);
-
-  // Exploration Achievements & Trophies state
-  const [isAchievementsOpen, setIsAchievementsOpen] = useState<boolean>(false);
-  const [activeAchievementToast, setActiveAchievementToast] = useState<ExplorationAchievement | null>(null);
-  const [profile, setProfile] = useState<UserExplorationProfile>({
-    visitedSlugs: [],
-    visitedTalukas: [],
-    completedMissions: [],
-    missionProgress: {},
-    unlockedAchievementIds: [],
-    totalXp: 0,
-    proximityDiscoveredSlugs: [],
-  });
-
-  useEffect(() => {
-    setProfile(loadExplorationProfile());
-  }, []);
-
-  // Game-Style Notifications state
-  const [gameNotification, setGameNotification] = useState<GameNotification | null>(null);
-
-  // AAA Cinematic Camera State
-  const [isCinematicActive, setIsCinematicActive] = useState<boolean>(false);
-
-  // User Device GPS Location (for authentic on-site proximity discovery)
-  const [userLocationCoords, setUserLocationCoords] = useState<{ latitude: number; longitude: number } | null>(null);
-
-  // Custom Multi-Stop Trail State
-  const [customTrailPlaces, setCustomTrailPlaces] = useState<ExperiencePlace[]>([]);
-
-  // Ambient Drift & Audio state
-  const [isDrifting, setIsDrifting] = useState<boolean>(false);
-  const [isSoundActive, setIsSoundActive] = useState<boolean>(false);
-
-  // Explore Anywhere Spotlight Modal state
-  const [isExploreModalOpen, setIsExploreModalOpen] = useState<boolean>(false);
-
-  // Driving Route state
-  const [isRouteActive, setIsRouteActive] = useState<boolean>(false);
-
-  // Live Camera & Telemetry state
-  const [cameraState, setCameraState] = useState({
-    centerLat: 18.5204,
-    centerLng: 73.8567,
-    bearing: -15,
-    pitch: 45,
-    zoom: 10.2,
-  });
-
-  // Autonomous Drone Tour & Story Trails state
-  const [isTouring, setIsTouring] = useState<boolean>(false);
-  const [isTourPaused, setIsTourPaused] = useState<boolean>(false);
-  const [tourStopIndex, setTourStopIndex] = useState<number>(0);
-  const [activeStoryTrailId, setActiveStoryTrailId] = useState<string | null>(null);
-
-  const allPlaces = getAllPlaces();
-
-  const quickSearchResults = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return [];
-    return allPlaces
-      .filter((p) => {
-        const nameEn = (p.name || '').toLowerCase();
-        const nameMr = (p.name_mr || '').toLowerCase();
-        const addr = (p.address || '').toLowerCase();
-        const cat = (p.category || '').toLowerCase();
-        return nameEn.includes(q) || nameMr.includes(q) || addr.includes(q) || cat.includes(q);
-      })
-      .slice(0, 6);
-  }, [allPlaces, searchQuery]);
-
-  const quickCategories = useMemo(() => {
-    const counts: Record<string, number> = { all: allPlaces.length };
+  // Compute place counts per taluka dynamically from the canonical dataset
+  const talukaCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const t of PUNE_TALUKAS) counts[t.id] = 0;
     for (const p of allPlaces) {
-      counts[p.category_slug] = (counts[p.category_slug] || 0) + 1;
+      const t = getTalukaOrRegion(p.latitude, p.longitude, p.address);
+      counts[t.id] = (counts[t.id] || 0) + 1;
     }
-    return [
-      { id: 'all', labelEn: 'All', labelMr: 'सर्व', count: counts.all || 0 },
-      { id: 'forts', labelEn: 'Forts', labelMr: 'किल्ले', count: counts.forts || 0 },
-      { id: 'heritage', labelEn: 'Heritage', labelMr: 'वारसा', count: counts.heritage || 0 },
-      { id: 'temples', labelEn: 'Temples', labelMr: 'मंदिरे', count: counts.temples || 0 },
-      { id: 'museums', labelEn: 'Museums', labelMr: 'संग्रहालये', count: counts.museums || 0 },
-      { id: 'nature', labelEn: 'Nature', labelMr: 'निसर्ग', count: counts.nature || 0 },
-      { id: 'parks', labelEn: 'Parks', labelMr: 'उद्याने', count: counts.parks || 0 },
-      { id: 'food', labelEn: 'Food', labelMr: 'खाद्य', count: counts.food || 0 },
-    ];
+    return counts;
   }, [allPlaces]);
 
-  const selectedTalukaDetails = useMemo(
-    () => (selectedTaluka !== 'all' ? getTalukaEnrichedDetails(selectedTaluka, allPlaces) : null),
-    [selectedTaluka, allPlaces]
+  const activeTalukaObj = useMemo(
+    () => (selectedTaluka !== 'all' ? PUNE_TALUKAS.find((t) => t.id === selectedTaluka) || null : null),
+    [selectedTaluka]
   );
 
-  const hoveredTalukaDetails = useMemo(
-    () => (hoveredTaluka ? getTalukaEnrichedDetails(hoveredTaluka.talukaId, allPlaces) : null),
-    [hoveredTaluka, allPlaces]
+  const activeTalukaPlaces = useMemo(() => {
+    if (!activeTalukaObj) return [];
+    return allPlaces.filter((p) => {
+      const t = getTalukaOrRegion(p.latitude, p.longitude, p.address);
+      return t.id === activeTalukaObj.id;
+    });
+  }, [activeTalukaObj, allPlaces]);
+
+  const featuredPlaces = useMemo(
+    () => allPlaces.slice(0, 6),
+    [allPlaces]
   );
 
-  // Complete Intro Handler
-  const handleIntroComplete = useCallback(() => {
-    setShowIntro(false);
-    mapRef.current?.playIntroFlyIn();
-  }, []);
-
-  // Handle GTA 5-Mode Camera Switcher (Declared before keyboard listener)
-  const handleSelectCameraMode = useCallback((mode: CameraModeKey) => {
-    setCameraMode(mode);
-    mapRef.current?.setCameraMode?.(mode, selectedPlace || waypointPlace);
-  }, [selectedPlace, waypointPlace]);
-
-  // Keyboard shortcut listener for Explore Anywhere (`/` or `Ctrl+K`), Camera Modes (1-5), Missions (M), Trophies (T)
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const isInput =
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.isContentEditable);
-
-      if (isInput) return;
-
-      if (e.key === 'Escape' && isCinematicActive) {
-        e.preventDefault();
-        mapRef.current?.stopCinematicSequence?.();
-        return;
-      }
-
-      if (e.key === '/' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) {
-        e.preventDefault();
-        setIsExploreModalOpen(true);
-      } else if (e.key === '1') {
-        handleSelectCameraMode('world');
-      } else if (e.key === '2') {
-        handleSelectCameraMode('explorer');
-      } else if (e.key === '3') {
-        handleSelectCameraMode('destination');
-      } else if (e.key === '4') {
-        handleSelectCameraMode('cinematic');
-      } else if (e.key === '5') {
-        handleSelectCameraMode('navigation');
-      } else if (e.key.toLowerCase() === 'm') {
-        setIsMissionsModalOpen((prev) => !prev);
-      } else if (e.key.toLowerCase() === 't') {
-        setIsAchievementsOpen((prev) => !prev);
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handleSelectCameraMode]);
-
-  // Handle Map Mode Selection (Open-World 3D, Satellite, Classic 2D)
-  const handleSelectMapMode = useCallback((mode: GameMapMode) => {
-    setMapMode(mode);
-    if (mode === 'open-world') {
-      setCurrentStyle('satellite');
-      setIs3d(true);
-      mapRef.current?.pitchUp?.();
-    } else if (mode === 'satellite') {
-      setCurrentStyle('satellite');
-      setIs3d(true);
-    } else {
-      setCurrentStyle('topo');
-      setIs3d(false);
-      mapRef.current?.pitchDown?.();
-    }
-  }, []);
-
-  // Handle Layer Toggle
-  const handleToggleLayer = useCallback((layerKey: keyof MapLayerState) => {
-    setLayerState((prev) => ({
-      ...prev,
-      [layerKey]: !prev[layerKey],
-    }));
-  }, []);
-
-  // Handle Place Selection & Discovery Achievements Recording
-  const handleSelectPlace = useCallback(
-    (place: ExperiencePlace) => {
-      setSelectedPlace(place);
-      mapRef.current?.flyToPlace(place);
-
-      // Record place visit for exploration trophies & optional proximity
-      const {
-        profile: updatedProfile,
-        newlyUnlocked,
-        isFirstDiscovery,
-        isProximityDiscovery,
-        talukaName,
-      } = recordPlaceVisit(place, allPlaces, userLocationCoords || undefined);
-      setProfile(updatedProfile);
-
-      // Check if place progresses active mission
-      let missionCompletedNow = false;
-      if (activeMission && activeMission.stopSlugs.includes(place.slug)) {
-        const { profile: msnProfile, newlyCompleted, newlyUnlocked: msnAchievements } =
-          recordMissionStopProgress(activeMission.id, place.slug, activeMission.stopSlugs);
-        setProfile(msnProfile);
-
-        if (newlyCompleted) {
-          missionCompletedNow = true;
-          const missionStops = activeMission.stopSlugs
-            .map((s) => getPlaceBySlug(s))
-            .filter(Boolean) as ExperiencePlace[];
-          mapRef.current?.playMissionCompletion?.(missionStops);
-
-          setGameNotification({
-            id: `msn_comp_${Date.now()}`,
-            type: 'mission_completed',
-            title: isMr ? `${activeMission.titleMr} पूर्ण!` : `${activeMission.titleEn} Completed!`,
-            subtitle: isMr
-              ? `सर्व ${activeMission.stopSlugs.length} मार्ग ठिकाणांची यशस्वी सफर!`
-              : `All ${activeMission.stopSlugs.length} trail waypoints successfully explored!`,
-            xp: 250,
-            badge: 'MISSION COMPLETE',
-          });
-        }
-
-        if (msnAchievements.length > 0) {
-          setActiveAchievementToast(msnAchievements[0]);
-        }
-      }
-
-      if (newlyUnlocked.length > 0) {
-        setActiveAchievementToast(newlyUnlocked[0]);
-        if (!missionCompletedNow) {
-          setGameNotification({
-            id: `ach_${Date.now()}`,
-            type: 'achievement_unlocked',
-            title: isMr ? newlyUnlocked[0].titleMr : newlyUnlocked[0].titleEn,
-            subtitle: isMr ? newlyUnlocked[0].descriptionMr : newlyUnlocked[0].descriptionEn,
-            xp: newlyUnlocked[0].xp,
-            icon: newlyUnlocked[0].icon,
-            badge: newlyUnlocked[0].code,
-          });
-        }
-      } else if (isFirstDiscovery && !missionCompletedNow) {
-        setGameNotification({
-          id: `disc_${Date.now()}`,
-          type: 'destination_discovered',
-          title: isMr ? place.name_mr || place.name : place.name,
-          subtitle: isProximityDiscovery
-            ? `${isMr ? 'प्रत्यक्ष जागेवर शोध' : 'On-Site GPS Discovery'} · ${talukaName || place.category_slug}`
-            : `${isMr ? 'अ‍ॅटलस शोध' : 'Atlas Discovery'} · ${talukaName || place.category_slug}`,
-          xp: isProximityDiscovery ? 220 : 50,
-          badge: isProximityDiscovery ? 'ON-SITE GPS' : 'NEW DISCOVERY',
-        });
-      }
-    },
-    [allPlaces, userLocationCoords, activeMission, isMr]
-  );
-
-  // Handle Taluka Selection
-  const handleSelectTaluka = useCallback((talukaId: string) => {
+  const handleTalukaSelect = useCallback((talukaId: string) => {
     setSelectedTaluka(talukaId);
+    setSelectedPlace(null);
     mapRef.current?.flyToTaluka(talukaId);
   }, []);
 
-  // Live Browser Geolocation Request & Real-Time Tracking
-  const handleRequestGps = useCallback(() => {
-    if (!LocationPermissionService.isSupported()) {
-      setDeviceGps((prev) => ({
-        ...prev,
-        permissionState: 'unsupported',
-        errorMessage: isMr ? 'तुमचा ब्राउझर GPS चे समर्थन करत नाही.' : 'Geolocation is not supported by your browser.',
-      }));
-      setIsGpsModalOpen(true);
-      return;
-    }
-
-    if (!LocationPermissionService.isSecureContext()) {
-      setDeviceGps((prev) => ({
-        ...prev,
-        permissionState: 'insecure_context',
-        errorMessage: isMr ? 'स्थान निश्चितीसाठी सुरक्षित (HTTPS) कनेक्शन आवश्यक आहे.' : 'Location requires a secure connection (HTTPS).',
-      }));
-      setIsGpsModalOpen(true);
-      return;
-    }
-
-    if (gpsWatchIdRef.current !== null && typeof navigator !== 'undefined') {
-      navigator.geolocation.clearWatch(gpsWatchIdRef.current);
-      gpsWatchIdRef.current = null;
-    }
-
-    const watchId = navigator.geolocation.watchPosition(
-      (pos) => {
-        const { latitude, longitude, accuracy, heading, speed } = pos.coords;
-        const accuracyTier = LocationAccuracyService.evaluate(accuracy);
-        const speedKmh = speed ? Math.round(speed * 3.6) : null;
-        const normHeading = typeof heading === 'number' && !isNaN(heading) ? heading : null;
-
-        setDeviceGps({
-          isActive: true,
-          coords: { latitude, longitude },
-          accuracyMeters: Math.round(accuracy),
-          accuracyTier,
-          heading: normHeading,
-          speedKmh,
-          timestamp: pos.timestamp,
-          isRealGPS: true,
-          permissionState: 'granted',
-          errorMessage: null,
-        });
-
-        setUserLocationCoords({ latitude, longitude });
-
-        // Update real GPS puck & accuracy circle on map
-        mapRef.current?.setUserGpsLocation?.({
-          latitude,
-          longitude,
-          accuracyMeters: accuracy,
-          heading: normHeading || undefined,
-        });
-
-        // If first lock, fly map smoothly to user location
-        mapRef.current?.flyToCoordinates(latitude, longitude, 14.5, 55);
-
-        ambientAudio.playDiscoveryPing(800);
-      },
-      (err) => {
-        console.warn('[GPS] Error:', err.message);
-        if (err.code === 1) {
-          // Permission denied
-          setDeviceGps((prev) => ({
-            ...prev,
-            isActive: false,
-            isRealGPS: false,
-            permissionState: 'denied',
-            errorMessage: isMr ? 'स्थान परवानगी नाकारली गेली.' : 'Location permission denied by user.',
-          }));
-          setIsGpsModalOpen(true);
-        } else if (err.code === 2) {
-          // Position unavailable
-          setDeviceGps((prev) => ({
-            ...prev,
-            isActive: false,
-            isRealGPS: false,
-            permissionState: 'prompt',
-            errorMessage: isMr ? 'स्थान सिग्नल अनुपलब्ध आहे.' : 'GPS location signal is currently unavailable.',
-          }));
-          setGameNotification({
-            id: `gps_err_${Date.now()}`,
-            type: 'mission_started',
-            title: isMr ? 'GPS अनुपलब्ध' : 'GPS Signal Unavailable',
-            subtitle: isMr ? 'स्थान सिग्नल सापडला नाही, व्हर्च्युअल एक्सप्लोरर वापरत आहे.' : 'Unable to acquire satellite fix. Using virtual explorer.',
-            badge: 'GPS OFFLINE',
-          });
-        }
-      },
-      {
-        enableHighAccuracy: true,
-        timeout: 12000,
-        maximumAge: 3000,
-      }
-    );
-
-    gpsWatchIdRef.current = watchId;
-  }, [isMr]);
-
-  // Clean watch on unmount
-  useEffect(() => {
-    return () => {
-      if (gpsWatchIdRef.current !== null && typeof navigator !== 'undefined') {
-        navigator.geolocation.clearWatch(gpsWatchIdRef.current);
-      }
-    };
+  const handlePlaceSelect = useCallback((place: ExperiencePlace) => {
+    setSelectedPlace(place);
+    const t = getTalukaOrRegion(place.latitude, place.longitude, place.address);
+    setSelectedTaluka(t.id);
+    mapRef.current?.flyToPlace(place);
   }, []);
 
-  const handleToggleGps = useCallback(() => {
-    if (deviceGps.isActive) {
-      if (gpsWatchIdRef.current !== null && typeof navigator !== 'undefined') {
-        navigator.geolocation.clearWatch(gpsWatchIdRef.current);
-        gpsWatchIdRef.current = null;
-      }
-      setDeviceGps(INITIAL_GPS_STATE);
-      mapRef.current?.setUserGpsLocation?.(null);
-    } else {
-      handleRequestGps();
-    }
-  }, [deviceGps.isActive, handleRequestGps]);
-
-  const handleSelectLocalityFallback = useCallback((loc: PuneLocality) => {
-    mapRef.current?.setExplorerPosition?.(loc.longitude, loc.latitude);
-    mapRef.current?.flyToCoordinates(loc.latitude, loc.longitude, 14.2, 52);
-    setGameNotification({
-      id: `loc_${Date.now()}`,
-      type: 'destination_discovered',
-      title: isMr ? loc.nameMr : loc.nameEn,
-      subtitle: isMr ? 'आरंभ स्थान निवडले' : 'Starting Origin Set',
-      badge: 'ORIGIN SET',
-    });
-  }, [isMr]);
-
-  // Real Road Route Calculation
-  const calculateRoute = useCallback(
-    async (
-      targetPlace: ExperiencePlace | null,
-      mode: NavigationTravelMode = travelMode
-    ) => {
-      if (!targetPlace) {
-        setRouteResult(null);
-        setIsArrived(false);
-        mapRef.current?.clearGtaWaypointRoute?.();
-        mapRef.current?.setWaypointBeacon?.(null);
-        return;
-      }
-
-      setIsRoutingLoading(true);
-
-      const originLat =
-        deviceGps.isRealGPS && deviceGps.coords
-          ? deviceGps.coords.latitude
-          : cameraState.centerLat;
-      const originLng =
-        deviceGps.isRealGPS && deviceGps.coords
-          ? deviceGps.coords.longitude
-          : cameraState.centerLng;
-
-      const result = await fetchRealRoadRoute({
-        originLat,
-        originLng,
-        originName: deviceGps.isRealGPS ? 'Your Real GPS Position' : 'Virtual Explorer Position',
-        destLat: targetPlace.latitude,
-        destLng: targetPlace.longitude,
-        destName: targetPlace.name,
-        travelMode: mode,
-        lang,
-      });
-
-      setRouteResult(result);
-      setIsRoutingLoading(false);
-
-      if (result.success && result.geometryCoordinates.length > 0) {
-        mapRef.current?.setGtaWaypointRoute?.(result.geometryCoordinates, result.isRealRoad);
-        mapRef.current?.setWaypointBeacon?.(targetPlace);
-
-        const arrival = checkArrivalThreshold(
-          { latitude: originLat, longitude: originLng },
-          { latitude: targetPlace.latitude, longitude: targetPlace.longitude },
-          220
-        );
-
-        if (arrival.hasArrived) {
-          setIsArrived(true);
-          ambientAudio.playDiscoveryPing(950);
-          setGameNotification({
-            id: `arr_${Date.now()}`,
-            type: 'destination_discovered',
-            title: isMr ? `${targetPlace.name_mr || targetPlace.name} येथे आगमन!` : `Arrived at ${targetPlace.name}!`,
-            subtitle: isMr ? 'तुम्ही यशस्वीरीत्या गंतव्यस्थानी पोहोचलात.' : 'You have arrived at your navigation destination.',
-            xp: 220,
-            badge: 'ARRIVED',
-          });
-        } else {
-          setIsArrived(false);
-        }
-      }
-    },
-    [deviceGps, cameraState, travelMode, lang, isMr]
-  );
-
-  // GTA GPS Waypoint Handlers
-  const handleSetWaypoint = useCallback(
-    (place: ExperiencePlace) => {
-      setWaypointPlace(place);
-      setSelectedPlace(place);
-      ambientAudio.playUiBlip(1040, 0.08);
-
-      calculateRoute(place, travelMode);
-
-      setGameNotification({
-        id: `wp_${Date.now()}`,
-        type: 'waypoint_added',
-        title: isMr ? place.name_mr || place.name : place.name,
-        subtitle: isMr ? 'GPS वेपॉईंट निश्चित केला · रस्ता मार्ग शोधत आहे' : 'GPS Waypoint Locked · Calculating Road Route',
-        badge: 'GPS WAYPOINT',
-      });
-    },
-    [calculateRoute, travelMode, isMr]
-  );
-
-  const handleClearWaypoint = useCallback(() => {
-    setWaypointPlace(null);
-    setRouteResult(null);
-    setIsArrived(false);
-    mapRef.current?.clearGtaWaypointRoute?.();
-    mapRef.current?.setWaypointBeacon?.(null);
-    ambientAudio.playUiBlip(640, 0.04);
-  }, []);
-
-  const handleSelectTravelMode = useCallback(
-    (mode: NavigationTravelMode) => {
-      setTravelMode(mode);
-      if (waypointPlace) {
-        calculateRoute(waypointPlace, mode);
-      }
-    },
-    [waypointPlace, calculateRoute]
-  );
-
-  // Discovery Missions Selection Handler
-  const handleSelectMission = useCallback(
-    (mission: DiscoveryMission, stops: ExperiencePlace[]) => {
-      setActiveMission(mission);
-      setCustomTrailPlaces(stops);
-
-      // Draw mission route line on map
-      const coords: [number, number][] = stops.map((s) => [s.longitude, s.latitude]);
-      mapRef.current?.setCustomRouteLine?.(coords);
-
-      // Fly to first stop of mission and position Virtual Explorer there
-      if (stops[0]) {
-        setSelectedPlace(stops[0]);
-        setWaypointPlace(stops[0]);
-        mapRef.current?.teleportExplorerToPlace?.(stops[0]);
-        mapRef.current?.playMissionIntro?.(stops);
-      }
-
-      setGameNotification({
-        id: `msn_start_${Date.now()}`,
-        type: 'mission_started',
-        title: isMr ? mission.titleMr : mission.titleEn,
-        subtitle: `${stops.length} ${isMr ? 'मार्ग ठिकाणे' : 'Stops in Sequence'} · ${isMr ? 'मार्ग सक्रिय' : 'Route Active'}`,
-        badge: mission.code,
-      });
-    },
-    [isMr]
-  );
-
-  // Custom Multi-Stop Trail Handlers
-  const handleAddToCustomTrail = useCallback((place: ExperiencePlace) => {
-    setCustomTrailPlaces((prev) => {
-      if (prev.some((p) => p.slug === place.slug)) return prev;
-      return [...prev, place];
-    });
-  }, []);
-
-  const handleRemoveFromCustomTrail = useCallback((slug: string) => {
-    setCustomTrailPlaces((prev) => prev.filter((p) => p.slug !== slug));
-  }, []);
-
-  const handleDrawCustomTrail = useCallback((places: ExperiencePlace[]) => {
-    if (places.length < 2) return;
-    const coords: [number, number][] = places.map((p) => [p.longitude, p.latitude]);
-    mapRef.current?.setCustomRouteLine?.(coords);
-  }, []);
-
-  const handleClearCustomTrail = useCallback(() => {
-    setCustomTrailPlaces([]);
-    setActiveMission(null);
-    mapRef.current?.clearCustomRouteLine?.();
-  }, []);
-
-  // Ambient 3D Camera Drift Toggle
-  const handleToggleDrift = useCallback(() => {
-    const active = mapRef.current?.toggleAmbientDrift?.();
-    setIsDrifting(!!active);
-  }, []);
-
-  // Ambient Mountain Breeze Soundscape Toggle
-  const handleToggleSound = useCallback(() => {
-    const active = ambientAudio.toggleAmbientWind();
-    setIsSoundActive(active);
-  }, []);
-
-  // Fullscreen Mode Toggle
-  const handleToggleFullscreen = useCallback(() => {
-    mapRef.current?.toggleFullscreen?.();
-  }, []);
-
-  // 3D Orbit Camera around a place
-  const handleOrbitPlace = useCallback((place: ExperiencePlace) => {
-    mapRef.current?.orbitAroundTarget?.(place.latitude, place.longitude);
-  }, []);
-
-  // Handle Driving Route Visualization
-  const handleShowRoute = useCallback((place: ExperiencePlace) => {
-    setIsRouteActive(true);
-    handleSetWaypoint(place);
-  }, [handleSetWaypoint]);
-
-  const handleClearRoute = useCallback(() => {
-    setIsRouteActive(false);
-    handleClearWaypoint();
-  }, [handleClearWaypoint]);
-
-  // Cursor Move Tracker (No-op to eliminate redundant root re-renders)
-  const handleCursorMove = useCallback((_lat: number, _lng: number) => {}, []);
-
-  // Camera Change Tracker (Delegated to throttled handleCameraUpdate to prevent duplicate dispatches)
-  const handleCameraChange = useCallback((_pitch: number, _bearing: number) => {}, []);
-
-  const handleCameraUpdate = useCallback((state: { centerLat: number; centerLng: number; bearing: number; pitch: number; zoom: number }) => {
-    setCameraState(state);
-  }, []);
-
-  // Autonomous Tour Execution
-  const executeTourStop = useCallback((stopIdx: number) => {
-    if (stopIdx >= DISTRICT_TOUR_STOPS.length) {
-      setIsTouring(false);
-      setTourStopIndex(0);
-      setActiveStoryTrailId(null);
-      return;
-    }
-
-    setTourStopIndex(stopIdx);
-    const stop = DISTRICT_TOUR_STOPS[stopIdx];
-
-    const place = getPlaceBySlug(stop.slug);
-    if (place) {
-      setSelectedPlace(place);
-    }
-
-    mapRef.current?.flyToCoordinates(
-      stop.latitude,
-      stop.longitude,
-      stop.zoom,
-      stop.pitch,
-      stop.bearing
-    );
-  }, []);
-
-  const handleStartTour = useCallback(() => {
-    setIsTouring(true);
-    setIsTourPaused(false);
-    setActiveStoryTrailId(null);
-    executeTourStop(0);
-  }, [executeTourStop]);
-
-  // Story Trails Execution
-  const handleSelectStoryTrail = useCallback((trail: StoryTrail) => {
-    setIsTouring(true);
-    setIsTourPaused(false);
-    setActiveStoryTrailId(trail.id);
-    setTourStopIndex(0);
-
-    const coords: [number, number][] = trail.stops.map((s) => [s.longitude, s.latitude]);
-    mapRef.current?.setStoryTrailLine(coords);
-
-    const firstStop = trail.stops[0];
-    if (firstStop) {
-      const place = getPlaceBySlug(firstStop.slug);
-      if (place) setSelectedPlace(place);
-      mapRef.current?.flyToCoordinates(firstStop.latitude, firstStop.longitude, 14.8, 52, -20);
-    }
-  }, []);
-
-  const handleStopTour = useCallback(() => {
-    setIsTouring(false);
-    setIsTourPaused(false);
-    setTourStopIndex(0);
-    setActiveStoryTrailId(null);
-    mapRef.current?.clearStoryTrailLine();
-    mapRef.current?.resetDistrictView();
-  }, []);
-
-  const handleSkipNext = useCallback(() => {
-    const total = activeStoryTrailId
-      ? STORY_TRAILS.find((t) => t.id === activeStoryTrailId)?.stops.length || 5
-      : DISTRICT_TOUR_STOPS.length;
-    const nextIdx = tourStopIndex + 1;
-    if (nextIdx < total) {
-      if (activeStoryTrailId) {
-        const trail = STORY_TRAILS.find((t) => t.id === activeStoryTrailId);
-        if (trail && trail.stops[nextIdx]) {
-          setTourStopIndex(nextIdx);
-          const stop = trail.stops[nextIdx];
-          const place = getPlaceBySlug(stop.slug);
-          if (place) setSelectedPlace(place);
-          mapRef.current?.flyToCoordinates(stop.latitude, stop.longitude, 14.8, 52, -20);
-        }
-      } else {
-        executeTourStop(nextIdx);
-      }
-    } else {
-      handleStopTour();
-    }
-  }, [tourStopIndex, activeStoryTrailId, executeTourStop, handleStopTour]);
-
-  const handleSkipPrev = useCallback(() => {
-    const prevIdx = Math.max(0, tourStopIndex - 1);
-    if (activeStoryTrailId) {
-      const trail = STORY_TRAILS.find((t) => t.id === activeStoryTrailId);
-      if (trail && trail.stops[prevIdx]) {
-        setTourStopIndex(prevIdx);
-        const stop = trail.stops[prevIdx];
-        const place = getPlaceBySlug(stop.slug);
-        if (place) setSelectedPlace(place);
-        mapRef.current?.flyToCoordinates(stop.latitude, stop.longitude, 14.8, 52, -20);
-      }
-    } else {
-      executeTourStop(prevIdx);
-    }
-  }, [tourStopIndex, activeStoryTrailId, executeTourStop]);
-
-  // Orbit landmark in 3D
-  const handleOrbitStop = useCallback(() => {
-    if (selectedPlace) {
-      mapRef.current?.orbitAroundTarget?.(selectedPlace.latitude, selectedPlace.longitude);
-    } else if (activeStoryTrailId) {
-      const trail = STORY_TRAILS.find((t) => t.id === activeStoryTrailId);
-      const stop = trail?.stops[tourStopIndex];
-      if (stop) {
-        mapRef.current?.orbitAroundTarget?.(stop.latitude, stop.longitude);
-      }
-    } else {
-      const stop = DISTRICT_TOUR_STOPS[tourStopIndex];
-      if (stop) {
-        mapRef.current?.orbitAroundTarget?.(stop.latitude, stop.longitude);
-      }
-    }
-  }, [selectedPlace, activeStoryTrailId, tourStopIndex]);
-
-  // Controls Handlers
-  const handleZoomIn = () => mapRef.current?.zoomIn();
-  const handleZoomOut = () => mapRef.current?.zoomOut();
-  const handleResetView = () => {
-    setSelectedPlace(null);
-    setWaypointPlace(null);
+  const handleResetView = useCallback(() => {
     setSelectedTaluka('all');
+    setSelectedPlace(null);
     setSelectedCategory('all');
     setSearchQuery('');
-    setIsRouteActive(false);
-    mapRef.current?.clearDrivingRoute();
-    mapRef.current?.clearGtaWaypointRoute?.();
     mapRef.current?.resetDistrictView();
-  };
-  const handleToggleTilt = () => {
-    setIs3d(!is3d);
-    mapRef.current?.toggleTilt();
-  };
+  }, []);
 
-  // Scroll to Map and focus on a place from Directory Table
-  const handleFocusPlaceFromDirectory = (slug: string) => {
-    const place = getPlaceBySlug(slug);
-    if (place) {
-      setSelectedPlace(place);
-      mapRef.current?.flyToPlace(place);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+  const handleToggleFullscreen = useCallback(() => {
+    const el = mapStageRef.current;
+    if (!el || typeof document === 'undefined') return;
+    if (!document.fullscreenElement) {
+      el.requestFullscreen?.().then(() => setIsFullscreen(true)).catch(() => {});
+    } else {
+      document.exitFullscreen?.().then(() => setIsFullscreen(false)).catch(() => {});
     }
-  };
+  }, []);
 
-  // Structured Data (JSON-LD) for SEO
-  const jsonLdData = {
-    '@context': 'https://schema.org',
-    '@type': 'TouristDestination',
-    name: isMr ? 'पुणे जिल्हा थेट संवादी नकाशा व GTA ओपन-वर्ल्ड अनुभव' : 'Pune District Open-World 3D Map & GPS Navigation',
-    description: 'Explore live coordinates, 3D terrain, 15 talukas, minimap radar, and all 192 destinations across Pune District.',
-    url: 'https://explorepune-guide.vercel.app/experience',
-    geo: {
-      '@type': 'GeoCoordinates',
-      latitude: 18.5204,
-      longitude: 73.8567,
-    },
-    address: {
-      '@type': 'PostalAddress',
-      addressLocality: 'Pune',
-      addressRegion: 'Maharashtra',
-      addressCountry: 'IN',
-    },
-  };
+  const noopCursor = useCallback(() => {}, []);
+  const noopCamera = useCallback(() => {}, []);
+
+  const hoveredTalukaDef = hoverTaluka
+    ? PUNE_TALUKAS.find((t) => t.id === hoverTaluka.talukaId)
+    : null;
 
   return (
-    <main className="relative min-h-screen bg-black text-white selection:bg-emerald-500 selection:text-black">
-      {/* Structured SEO Schema */}
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLdData) }}
-      />
-
-      {/* Opening Cinematic Calibration Intro */}
-      <MapIntro
-        isOpen={showIntro}
-        onComplete={handleIntroComplete}
-        lang={lang}
-      />
-
-      {/* Explore Anywhere Direct GPS Jump Spotlight Dialog */}
-      <ExploreAnywhereModal
-        isOpen={isExploreModalOpen}
-        onClose={() => setIsExploreModalOpen(false)}
-        onSelectAndFly={handleSelectPlace}
-        lang={lang}
-      />
-
-      {/* GTA Open-World Discovery Missions Dialog */}
-      <DiscoveryMissionsModal
-        isOpen={isMissionsModalOpen}
-        onClose={() => setIsMissionsModalOpen(false)}
-        onSelectMission={handleSelectMission}
-        profile={profile}
-        activeMissionId={activeMission?.id}
-        lang={lang}
-      />
-
-      {/* Exploration Achievements / Trophies Modal */}
-      <AchievementsModal
-        isOpen={isAchievementsOpen}
-        onClose={() => setIsAchievementsOpen(false)}
-        profile={profile}
-        totalLocations={allPlaces.length}
-        onFlyToPlace={handleSelectPlace}
-        lang={lang}
-      />
-
-      {/* Real Device GPS Permission Guidance & Fallback Modal */}
-      <GpsPermissionModal
-        isOpen={isGpsModalOpen}
-        onClose={() => setIsGpsModalOpen(false)}
-        onRequestGps={handleRequestGps}
-        onSelectFallbackLocality={handleSelectLocalityFallback}
-        permissionState={deviceGps.permissionState}
-        lang={lang}
-      />
-
-      {/* Game HUD Notification Banner */}
-      <GameNotificationBanner
-        notification={gameNotification}
-        onDismiss={() => setGameNotification(null)}
-        lang={lang}
-      />
-
-      {/* GTA In-Game Achievement Unlock Toast */}
-      <AchievementToast
-        achievement={activeAchievementToast}
-        onDismiss={() => setActiveAchievementToast(null)}
-        lang={lang}
-      />
-
-      {/* ========================================================================= */}
-      {/* SECTION 1 — INTRODUCTION ("Beyond The Ordinary")                          */}
-      {/* ========================================================================= */}
-      <section
-        aria-label="Discover Pune Beyond the Map"
-        style={{
-          background: 'linear-gradient(135deg, #060a14 0%, #0b1620 60%, #091318 100%)',
-          borderBottom: '1px solid rgba(251, 191, 36, 0.16)',
-          padding: '18px 20px',
-          color: '#f8fafc',
-        }}
-      >
-        <div
-          style={{
-            maxWidth: 1320,
-            margin: '0 auto',
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 14,
-          }}
-        >
-          <div style={{ maxWidth: 740 }}>
-            <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase', color: '#fbbf24', marginBottom: 4 }}>
-              {isMr ? 'असामान्य अनुभवापलीकडे · १९२ प्रमाणित स्थळे' : 'Beyond The Ordinary · 192 Verified Places · 14 Talukas'}
-            </div>
-            <h1 style={{ margin: 0, fontSize: 'clamp(22px, 2.8vw, 32px)', fontWeight: 900, letterSpacing: '-0.025em', lineHeight: 1.15, color: '#ffffff' }}>
-              {isMr ? 'नकाशापलीकडचे पुणे अनुभवा' : 'Discover Pune Beyond The Map.'}
-            </h1>
-            <p style={{ margin: '6px 0 0', fontSize: 13, color: '#cbd5e1', lineHeight: 1.5 }}>
-              {isMr
-                ? 'वास्तविक ३डी सह्याद्री भूगोल, १४ तालुके आणि प्रमाणित ऐतिहासिक व नैसर्गिक स्थळांचा परस्परसंवादी नकाशा.'
-                : 'Explore Pune district’s real Copernicus DEM terrain, 14 talukas, rivers, highways, and curated heritage destinations.'}
-            </p>
-          </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
-            <button
-              type="button"
-              onClick={() => {
-                document.getElementById('pune-3d-map')?.scrollIntoView({ behavior: 'smooth' });
-              }}
-              style={{
-                background: '#d97706',
-                color: '#060a14',
-                fontWeight: 800,
-                fontSize: 12.5,
-                padding: '9px 16px',
-                borderRadius: 10,
-                border: 'none',
-                cursor: 'pointer',
-              }}
-            >
-              {isMr ? '३डी नकाशा पहा ↓' : 'Explore 3D Map ↓'}
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* ========================================================================= */}
-      {/* B. FULL-SCREEN 3D PUNE DISTRICT MODEL MAP (TALUKA PARTITIONS & DEM)       */}
-      {/* ========================================================================= */}
-      <div
-        id="pune-3d-map"
-        className="relative w-full bg-zinc-950 overflow-hidden select-none"
-        style={{ height: 'calc(100vh - 64px)', minHeight: '620px' }}
-      >
-        {/* Real Satellite / Topo / 3D Open-World MapLibre Canvas */}
-        <div className="absolute inset-0 z-0">
-          <LivePuneDistrictMap
-            ref={mapRef}
-            currentStyle={currentStyle}
-            timeOfDay={effectiveTimeOfDay}
-            layerState={layerState}
-            selectedPlace={selectedPlace}
-            selectedCategory={selectedCategory}
-            selectedTaluka={selectedTaluka}
-            searchQuery={debouncedSearchQuery}
-            visitedPlaceSlugs={profile.visitedSlugs}
-            onPlaceSelect={handleSelectPlace}
-            onTalukaSelect={handleSelectTaluka}
-            onTalukaHover={setHoveredTaluka}
-            onCursorMove={handleCursorMove}
-            onCameraChange={handleCameraChange}
-            onCameraUpdate={handleCameraUpdate}
-            onCinematicStateChange={setIsCinematicActive}
-            is3d={is3d}
-            lang={lang}
-          />
-        </div>
-
-        {/* Clean Travel Explorer Mode — Unified Non-Overlapping Top Toolbar */}
-        {mapUiMode === 'explorer' && (
-          <>
-            <div className="absolute top-3 left-3 right-3 z-20 pointer-events-none flex flex-wrap lg:flex-nowrap items-start justify-between gap-2.5">
-              {/* Left Cluster: Directory Toggle + Active Taluka Pill */}
-              <div className="pointer-events-auto flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setIsCollapsed(!isCollapsed)}
-                  className="flex items-center gap-2 px-3 py-2 rounded-2xl bg-black/85 backdrop-blur-md border border-white/20 text-white shadow-xl hover:bg-black transition-all hover:scale-105 active:scale-95 font-mono text-xs font-semibold"
-                  title="Toggle Landmark Directory Panel"
-                  aria-label="Toggle Landmark Directory Panel"
-                >
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                  <span>{isMr ? 'स्थान सूची' : 'DIRECTORY'}</span>
-                  <span className="px-1.5 py-0.5 rounded-full bg-white/15 text-[10px] text-white">
-                    {allPlaces.length}
-                  </span>
-                </button>
-
-                {!isCinematicActive && selectedTaluka !== 'all' && (
-                  <div className="hidden sm:flex items-center gap-2 max-w-[240px] px-3 py-1.5 rounded-2xl bg-black/85 backdrop-blur-md border border-amber-400/50 shadow-xl text-xs font-mono text-white select-none">
-                    <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0" />
-                    <span className="text-amber-300 font-bold uppercase tracking-wider truncate">
-                      {(() => {
-                        const t = PUNE_TALUKAS.find((item) => item.id === selectedTaluka);
-                        return t ? (isMr ? t.nameMr : `${t.nameEn} Taluka`) : selectedTaluka;
-                      })()}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedTaluka('all');
-                        setSelectedPlace(null);
-                        handleResetView();
-                      }}
-                      className="px-1.5 py-0.5 rounded-full bg-white/15 hover:bg-white/25 text-[10px] font-bold text-white transition-colors shrink-0"
-                    >
-                      ✕
-                    </button>
-                  </div>
-                )}
+    <main className="min-h-screen bg-slate-950 text-slate-100">
+      {/* Top Modern Atlas Header */}
+      <section className="border-b border-slate-800/80 bg-gradient-to-b from-slate-900/90 to-slate-950 px-4 py-5 sm:px-6">
+        <div className="mx-auto max-w-7xl flex flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-amber-400">
+                <Compass size={14} />
+                <span>
+                  {isMr
+                    ? `पुणे जिल्हा संवादी नकाशा · ${allPlaces.length} ठिकाणे · ${PUNE_TALUKAS.length} तालुके`
+                    : `Pune District Interactive Atlas · ${allPlaces.length} Places · ${PUNE_TALUKAS.length} Talukas`}
+                </span>
               </div>
-
-              {/* Center Cluster: Search Bar & Category Filter Pills */}
-              <div className="pointer-events-auto order-3 lg:order-2 w-full lg:w-auto lg:flex-1 lg:max-w-[580px] flex flex-col items-center gap-1.5">
-                <div className="relative w-full">
-                  <div className="flex items-center gap-2 rounded-2xl bg-black/85 backdrop-blur-md border border-white/20 px-3 py-1.5 shadow-xl">
-                    <Search size={14} className="text-amber-400 shrink-0" />
-                    <input
-                      type="text"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder={
-                        isMr
-                          ? `पुण्यातील ${allPlaces.length} ठिकाणे शोधा (उदा. सिंहगड, शनिवारवाडा)...`
-                          : `Search ${allPlaces.length} Pune landmarks (e.g. Sinhagad, Shaniwar Wada)...`
-                      }
-                      aria-label="Search Pune 3D landmarks"
-                      className="w-full bg-transparent text-xs text-white placeholder:text-white/50 focus:outline-none"
-                    />
-                    {searchQuery && (
-                      <button
-                        type="button"
-                        onClick={() => setSearchQuery('')}
-                        aria-label="Clear search"
-                        className="text-white/60 hover:text-white p-0.5"
-                      >
-                        <X size={13} />
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => mapRef.current?.playCityFlyover?.()}
-                      className="shrink-0 flex items-center gap-1 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 px-2.5 py-1 text-[11px] font-extrabold transition-colors"
-                      title="Fly over Pune City Center in 3D"
-                    >
-                      <Play size={11} className="fill-current" />
-                      <span className="hidden sm:inline">{isMr ? '३डी टूर' : '3D FLYOVER'}</span>
-                    </button>
-                  </div>
-
-                  {/* Live Instant Search Dropdown */}
-                  {quickSearchResults.length > 0 && (
-                    <div className="absolute left-0 right-0 mt-1.5 z-40 rounded-2xl bg-slate-950/95 backdrop-blur-xl border border-white/20 shadow-2xl overflow-hidden divide-y divide-white/10">
-                      {quickSearchResults.map((place) => (
-                        <button
-                          key={place.slug}
-                          type="button"
-                          onClick={() => {
-                            handleSelectPlace(place);
-                            setSearchQuery('');
-                          }}
-                          className="w-full flex items-center gap-3 px-3 py-2 text-left hover:bg-white/10 transition-colors"
-                        >
-                          <img
-                            src={place.image_url || `/images/places/${place.slug}.jpg`}
-                            alt={place.name}
-                            className="w-10 h-10 rounded-lg object-cover shrink-0 bg-slate-800"
-                          />
-                          <div className="min-w-0 flex-1">
-                            <div className="text-xs font-bold text-white truncate">
-                              {isMr ? place.name_mr || place.name : place.name}
-                            </div>
-                            <div className="text-[10.5px] text-white/60 truncate">
-                              {place.category} • {place.address || 'Pune'}
-                            </div>
-                          </div>
-                          <span className="text-[10px] font-mono font-bold text-emerald-400 shrink-0">
-                            {isMr ? '३डी मध्ये पहा →' : 'FLY TO →'}
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {/* One-Click Category Filter Pills (Scrollable on mobile, wrapped cleanly on desktop) */}
-                <div className="w-full flex items-center justify-start lg:flex-wrap lg:justify-center gap-1 overflow-x-auto lg:overflow-visible no-scrollbar pb-0.5">
-                  {quickCategories.map((cat) => {
-                    const active = selectedCategory === cat.id;
-                    return (
-                      <button
-                        key={cat.id}
-                        type="button"
-                        onClick={() => setSelectedCategory(cat.id)}
-                        className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold backdrop-blur-md border transition-all ${
-                          active
-                            ? 'bg-emerald-500 text-slate-950 border-emerald-400 font-bold shadow-md'
-                            : 'bg-black/75 text-white/80 border-white/15 hover:border-white/40 hover:text-white'
-                        }`}
-                      >
-                        {isMr ? cat.labelMr : cat.labelEn}{' '}
-                        <span className={active ? 'text-slate-900/80' : 'text-white/50'}>
-                          ({cat.count})
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Right Cluster: Map Style Selector Pills & 3D Tilt */}
-              <div className="pointer-events-auto order-2 lg:order-3 shrink-0 flex items-center gap-1 p-1 rounded-2xl bg-black/85 backdrop-blur-md border border-white/20 shadow-xl font-mono text-xs select-none">
-              <button
-                type="button"
-                onClick={() => setCurrentStyle('model')}
-                className={`px-2.5 py-1 rounded-xl transition-all font-semibold flex items-center gap-1 ${
-                  currentStyle === 'model'
-                    ? 'bg-emerald-500 text-black font-bold shadow-md'
-                    : 'text-white/70 hover:text-white'
-                }`}
-                title="3D Pune Taluka Model Only"
-              >
-                <span>{isMr ? '३डी मॉडेल' : '3D MODEL'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setCurrentStyle('satellite')}
-                className={`px-2.5 py-1 rounded-xl transition-all font-semibold flex items-center gap-1 ${
-                  currentStyle === 'satellite'
-                    ? 'bg-emerald-500 text-black font-bold shadow-md'
-                    : 'text-white/70 hover:text-white'
-                }`}
-                title="Satellite Imagery"
-              >
-                <Satellite size={12} />
-                <span className="hidden sm:inline">{isMr ? 'उपग्रह' : 'SATELLITE'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setCurrentStyle('topo')}
-                className={`px-2.5 py-1 rounded-xl transition-all font-semibold flex items-center gap-1 ${
-                  currentStyle === 'topo'
-                    ? 'bg-emerald-500 text-black font-bold shadow-md'
-                    : 'text-white/70 hover:text-white'
-                }`}
-                title="Topographic Terrain"
-              >
-                <Mountain size={12} />
-                <span className="hidden sm:inline">{isMr ? 'भूप्रदेश' : 'TOPO'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setCurrentStyle('dark')}
-                className={`px-2.5 py-1 rounded-xl transition-all font-semibold flex items-center gap-1 ${
-                  currentStyle === 'dark'
-                    ? 'bg-emerald-500 text-black font-bold shadow-md'
-                    : 'text-white/70 hover:text-white'
-                }`}
-                title="Dark Tactical Basemap"
-              >
-                <Moon size={12} />
-                <span className="hidden sm:inline">{isMr ? 'डार्क' : 'DARK'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const next = !isHistoricalMode;
-                  setIsHistoricalMode(next);
-                  if (next) {
-                    setTimeOfDay('sunset');
-                    setSelectedCategory('heritage');
-                  } else {
-                    setTimeOfDay('afternoon');
-                    setSelectedCategory('all');
-                  }
-                }}
-                className={`px-2 py-1 rounded-xl transition-all font-semibold flex items-center gap-1 ${
-                  isHistoricalMode
-                    ? 'bg-amber-500 text-slate-950 font-bold shadow-md'
-                    : 'text-white/70 hover:text-white'
-                }`}
-                title="Toggle Historical Heritage Mode"
-              >
-                <span>{isMr ? 'इतिहास' : 'HISTORY'}</span>
-              </button>
-              <div className="w-[1px] h-4 bg-white/20 mx-0.5" />
-              <button
-                type="button"
-                onClick={handleToggleTilt}
-                className={`px-2 py-1 rounded-xl transition-all font-semibold flex items-center gap-1 ${
-                  is3d ? 'bg-cyan-500 text-black font-bold' : 'text-white/70 hover:text-white'
-                }`}
-                title="Toggle 3D Perspective Terrain Pitch"
-              >
-                <span>{is3d ? '3D' : '2D'}</span>
-              </button>
-              </div>
+              <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+                {isMr ? 'नकाशापलीकडचे पुणे अनुभवा' : 'Discover Pune Beyond The Map'}
+              </h1>
             </div>
 
-            {/* Floating Golden Taluka Hover Preview Card */}
-            {hoveredTaluka && hoveredTalukaDetails && selectedTaluka !== hoveredTaluka.talukaId && (
-              <div
-                className="absolute z-30 pointer-events-none hidden sm:flex items-center gap-3 p-2.5 rounded-2xl bg-zinc-950/95 border border-amber-400/60 shadow-[0_12px_32px_rgba(245,158,11,0.28)] text-white w-64"
-                style={{
-                  left: `clamp(12px, ${Math.round(hoveredTaluka.x + 18)}px, calc(100% - 270px))`,
-                  top: `clamp(88px, ${Math.round(hoveredTaluka.y - 36)}px, calc(100% - 110px))`,
-                }}
-              >
-                <img
-                  src={
-                    hoveredTalukaDetails.centreOfAttraction?.image_url ||
-                    '/images/hero-shaniwar-wada.webp'
-                  }
-                  alt={hoveredTalukaDetails.taluka.nameEn}
-                  className="w-12 h-12 rounded-xl object-cover flex-shrink-0 bg-zinc-800 border border-amber-400/30"
+            {/* Search & Quick Map Actions */}
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="relative">
+                <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={isMr ? 'ठिकाण किंवा तालुका शोधा…' : 'Search places or talukas…'}
+                  className="w-56 sm:w-64 rounded-xl border border-slate-700 bg-slate-900/90 py-2 pl-9 pr-3 text-sm text-white placeholder-slate-400 focus:border-amber-400 focus:outline-none"
                 />
-                <div className="min-w-0 flex-1">
-                  <div className="text-xs font-extrabold text-amber-300 truncate">
-                    {isMr
-                      ? hoveredTalukaDetails.taluka.nameMr
-                      : `${hoveredTalukaDetails.taluka.nameEn} Taluka`}
-                  </div>
-                  <div className="text-[10px] font-mono text-white/70 mt-0.5">
-                    {hoveredTalukaDetails.destinations.length}{' '}
-                    {isMr ? 'प्रमाणित ठिकाणे' : 'verified destinations'}
-                  </div>
-                  {hoveredTalukaDetails.centreOfAttraction && (
-                    <div className="text-[10.5px] text-white/90 font-semibold truncate mt-0.5">
-                      ★{' '}
-                      {isMr && hoveredTalukaDetails.centreOfAttraction.name_mr
-                        ? hoveredTalukaDetails.centreOfAttraction.name_mr
-                        : hoveredTalukaDetails.centreOfAttraction.name}
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* Bottom-Right Navigation Floating Stack (positioned above Ask Pune AI FAB) */}
-            <div className="absolute bottom-24 right-4 z-20 flex flex-col items-center gap-2 select-none">
-              <div className="flex flex-col items-center rounded-2xl bg-black/85 backdrop-blur-md border border-white/20 shadow-xl overflow-hidden">
-                <button
-                  type="button"
-                  onClick={handleZoomIn}
-                  className="w-9 h-9 flex items-center justify-center text-white/80 hover:text-white hover:bg-white/10 transition-colors"
-                  title="Zoom In (+)"
-                  aria-label="Zoom In"
-                >
-                  <Plus size={16} />
-                </button>
-                <div className="w-6 h-[1px] bg-white/15" />
-                <button
-                  type="button"
-                  onClick={handleZoomOut}
-                  className="w-9 h-9 flex items-center justify-center text-white/80 hover:text-white hover:bg-white/10 transition-colors"
-                  title="Zoom Out (-)"
-                  aria-label="Zoom Out"
-                >
-                  <Minus size={16} />
-                </button>
               </div>
 
               <button
                 type="button"
                 onClick={handleResetView}
-                className="w-9 h-9 rounded-2xl bg-black/85 backdrop-blur-md border border-white/20 text-white/80 hover:text-white hover:bg-black shadow-xl flex items-center justify-center transition-all hover:scale-105 active:scale-95"
-                title="Fit All / Reset District Extent"
-                aria-label="Reset District View"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-semibold text-slate-200 hover:border-amber-400/60 hover:text-white transition"
               >
-                <RotateCcw size={15} />
-              </button>
-
-              <button
-                type="button"
-                onClick={handleRequestGps}
-                className={`w-9 h-9 rounded-2xl backdrop-blur-md border shadow-xl flex items-center justify-center transition-all hover:scale-105 active:scale-95 ${
-                  deviceGps.isRealGPS
-                    ? 'bg-sky-500/20 text-sky-400 border-sky-400/60'
-                    : 'bg-black/85 border-white/20 text-white/80 hover:text-white hover:bg-black'
-                }`}
-                title="Detect My Location (GPS)"
-                aria-label="Detect My Location (GPS)"
-              >
-                <NavIcon size={15} className={deviceGps.isRealGPS ? 'animate-pulse' : ''} />
+                <RotateCcw size={14} />
+                <span>{isMr ? 'रीसेट' : 'Reset View'}</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleToggleFullscreen}
-                className="w-9 h-9 rounded-2xl bg-black/85 backdrop-blur-md border border-white/20 text-white/80 hover:text-white hover:bg-black shadow-xl flex items-center justify-center transition-all hover:scale-105 active:scale-95"
-                title="Toggle Fullscreen"
-                aria-label="Toggle Fullscreen"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-semibold text-slate-200 hover:border-amber-400/60 hover:text-white transition"
               >
-                <Maximize2 size={14} />
+                {isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+                <span className="hidden sm:inline">{isFullscreen ? (isMr ? 'बाहेर पडा' : 'Exit') : (isMr ? 'पूर्ण स्क्रीन' : 'Fullscreen')}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Filter & Style Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {/* Category Pills */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {CATEGORY_PILLS.map((cat) => {
+                const active = selectedCategory === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setSelectedCategory(cat.id)}
+                    className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+                      active
+                        ? 'bg-amber-400 text-slate-950 shadow-sm'
+                        : 'border border-slate-700/80 bg-slate-900/70 text-slate-300 hover:border-slate-500 hover:text-white'
+                    }`}
+                  >
+                    {isMr ? cat.mr : cat.en}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Map Mode & Layer Controls */}
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex rounded-xl border border-slate-700/80 bg-slate-900 p-0.5">
+                {MAP_MODES.map((m) => (
+                  <button
+                    key={m.key}
+                    type="button"
+                    onClick={() => setCurrentStyle(m.key)}
+                    className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                      currentStyle === m.key
+                        ? 'bg-slate-700 text-amber-300'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    {isMr ? m.mr : m.en}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setIs3d((prev) => !prev)}
+                className={`rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
+                  is3d
+                    ? 'border-amber-400/50 bg-amber-400/15 text-amber-300'
+                    : 'border-slate-700 bg-slate-900 text-slate-300'
+                }`}
+              >
+                {is3d ? '3D' : '2D'}
               </button>
 
               <button
                 type="button"
-                onClick={handleToggleSound}
-                className={`w-9 h-9 rounded-2xl backdrop-blur-md border shadow-xl flex items-center justify-center transition-all hover:scale-105 active:scale-95 ${
-                  isSoundActive
-                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/60'
-                    : 'bg-black/85 border-white/20 text-white/60 hover:text-white hover:bg-black'
+                onClick={() =>
+                  setLayerState((prev) => ({
+                    ...prev,
+                    talukaBoundaries: !prev.talukaBoundaries,
+                  }))
+                }
+                className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition ${
+                  layerState.talukaBoundaries
+                    ? 'border-amber-400/50 bg-amber-400/10 text-amber-300'
+                    : 'border-slate-700 bg-slate-900 text-slate-400'
                 }`}
-                title="Toggle Ambient Audio"
-                aria-label="Toggle Ambient Audio"
               >
-                {isSoundActive ? <Volume2 size={14} /> : <VolumeX size={14} />}
+                <Layers size={13} />
+                <span>{isMr ? 'सीमा' : 'Borders'}</span>
               </button>
             </div>
-
-            {/* Bottom-Left Time-of-Day 3D Lighting Switcher + Clean Telemetry */}
-            <div className="absolute bottom-8 left-4 z-20 hidden lg:flex flex-col items-start gap-2 select-none">
-              <div className="pointer-events-auto flex items-center gap-1 p-1 rounded-2xl bg-black/85 backdrop-blur-md border border-white/20 shadow-xl font-mono text-[10.5px]">
-                {(
-                  [
-                    { id: 'auto', labelEn: 'Live IST', labelMr: 'थेट वेळ' },
-                    { id: 'morning', labelEn: 'Dawn', labelMr: 'पहाट' },
-                    { id: 'afternoon', labelEn: 'Day', labelMr: 'दिवस' },
-                    { id: 'sunset', labelEn: 'Sunset', labelMr: 'सूर्यास्त' },
-                    { id: 'night', labelEn: 'Night', labelMr: 'रात्र' },
-                  ] as const
-                ).map((tod) => (
-                  <button
-                    key={tod.id}
-                    type="button"
-                    onClick={() => setTimeOfDay(tod.id)}
-                    className={`px-2.5 py-1 rounded-xl font-bold transition-all ${
-                      timeOfDay === tod.id
-                        ? 'bg-amber-500 text-slate-950 shadow-sm'
-                        : 'text-white/70 hover:text-white'
-                    }`}
-                  >
-                    {isMr ? tod.labelMr : tod.labelEn}
-                  </button>
-                ))}
-              </div>
-              <div className="pointer-events-none flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-black/85 backdrop-blur-md border border-white/20 text-white/80 shadow-xl font-mono text-[11px]">
-                <span className="text-emerald-400 font-bold">
-                  {cameraState.centerLat.toFixed(4)}° N, {cameraState.centerLng.toFixed(4)}° E
-                </span>
-                <span className="text-white/30">•</span>
-                <span className="text-cyan-300">
-                  ZOOM {cameraState.zoom.toFixed(1)}
-                </span>
-                <span className="text-white/30">•</span>
-                <span className="text-amber-400 font-semibold">
-                  {is3d ? `${Math.round(cameraState.pitch)}° 3D` : '2D PLAN'}
-                </span>
-              </div>
-            </div>
-          </>
-        )}
-
-        {/* Skippable Cinematic Sequence Active Banner & Floating Skip Button */}
-        {isCinematicActive && (
-          <div className="absolute top-20 left-1/2 -translate-x-1/2 z-30 pointer-events-auto flex items-center gap-3 px-4 py-2 rounded-2xl bg-black/90 backdrop-blur-2xl border border-cyan-400/60 shadow-[0_0_30px_rgba(6,182,212,0.4)] text-white font-mono text-xs animate-in fade-in slide-in-from-top-3">
-            <span className="w-2 h-2 rounded-full bg-cyan-400 animate-ping" />
-            <span className="text-cyan-300 font-bold uppercase tracking-wider">
-              {isMr ? 'सिनेमॅटिक कॅमेरा सक्रिय' : 'CINEMATIC SEQUENCE ACTIVE'}
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                mapRef.current?.stopCinematicSequence?.();
-                ambientAudio.playUiBlip(700, 0.04);
-              }}
-              className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black font-black uppercase text-[10px] tracking-wider transition-all shadow-lg active:scale-95"
-            >
-              <span>{isMr ? 'रद्द करा' : 'SKIP SEQUENCE'}</span>
-              <kbd className="px-1 py-0.5 rounded bg-black/20 text-[9px] font-mono">ESC</kbd>
-            </button>
           </div>
-        )}
+        </div>
+      </section>
 
-        {/* Top Regional Taluka Navigator Bar (Toggleable from HUD) */}
-        {isRegionsOpen && (
-          <div className="absolute top-16 left-4 right-4 z-20 pointer-events-none animate-in fade-in slide-in-from-top-2">
-            <div className="pointer-events-auto max-w-7xl mx-auto">
-              <DistrictRegionBar
-                selectedTaluka={selectedTaluka}
-                onSelectTaluka={handleSelectTaluka}
-                allPlaces={allPlaces}
-                lang={lang}
-              />
-            </div>
-          </div>
-        )}
-
-        {/* Left Floating Search & 15-Taluka Landmark Directory Panel (hidden when TalukaInfoPanel is open) */}
-        {!selectedTalukaDetails && (
-          <DistrictControlPanel
-            selectedPlace={selectedPlace}
-            selectedCategory={selectedCategory}
-            selectedTaluka={selectedTaluka}
-            searchQuery={searchQuery}
-            customTrailPlaces={customTrailPlaces}
-            onSearchChange={setSearchQuery}
-            onSelectCategory={setSelectedCategory}
-            onSelectTaluka={handleSelectTaluka}
-            onSelectPlace={handleSelectPlace}
-            onAddToCustomTrail={handleAddToCustomTrail}
-            onRemoveFromCustomTrail={handleRemoveFromCustomTrail}
-            onDrawCustomTrail={handleDrawCustomTrail}
-            onClearCustomTrail={handleClearCustomTrail}
-            isCollapsed={isCollapsed}
-            onToggleCollapse={() => setIsCollapsed(!isCollapsed)}
-            lang={lang}
-          />
-        )}
-
-        {/* Premium Taluka Information Panel (Overview, Attractions, Geography, Stories of This Land) */}
-        <TalukaInfoPanel
-          details={selectedTalukaDetails}
-          onClose={() => {
-            setSelectedTaluka('all');
-            setSelectedPlace(null);
-            handleResetView();
-          }}
-          onSelectPlace={handleSelectPlace}
-          lang={lang}
-        />
-
-        {/* Bottom-Left Circular GTA Radar Minimap (Enabled in Radar HUD mode) */}
-        {mapUiMode === 'radar' && (
-          <div className={`absolute bottom-4 left-4 z-20 pointer-events-none ${selectedPlace ? 'hidden md:block' : ''}`}>
-            <GameMinimap
-              centerLat={cameraState.centerLat}
-              centerLng={cameraState.centerLng}
-              bearing={cameraState.bearing}
-              pitch={cameraState.pitch}
-              zoom={cameraState.zoom}
-              allPlaces={allPlaces}
+      {/* Main Interactive Map + Inspector Workspace */}
+      <section className="mx-auto max-w-7xl px-4 py-5 sm:px-6">
+        <div
+          ref={mapStageRef}
+          className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch"
+        >
+          {/* Interactive Map Canvas (70% on desktop) */}
+          <div className="lg:col-span-8 relative h-[520px] sm:h-[620px] rounded-2xl overflow-hidden border border-slate-800 bg-slate-900 shadow-2xl">
+            <LivePuneDistrictMap
+              ref={mapRef}
+              currentStyle={currentStyle}
+              layerState={layerState}
               selectedPlace={selectedPlace}
-              waypointPlace={waypointPlace}
-              onSelectPlace={handleSelectPlace}
-              onResetBearing={() => mapRef.current?.resetNorth?.()}
-              isRealGpsActive={deviceGps.isRealGPS}
-              routeCoords={routeResult?.geometryCoordinates || []}
-              lang={lang}
-            />
-          </div>
-        )}
-
-        {/* Bottom Floating GPS Waypoint Navigation Banner */}
-        {waypointPlace && (
-          <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-20 max-w-xl w-[calc(100%-2rem)] pointer-events-none">
-            <GameWaypointBar
-              waypointPlace={waypointPlace}
-              multiStopPlaces={customTrailPlaces}
-              playerCoords={
-                deviceGps.isRealGPS && deviceGps.coords
-                  ? deviceGps.coords
-                  : { latitude: cameraState.centerLat, longitude: cameraState.centerLng }
-              }
-              isRealGpsActive={deviceGps.isRealGPS}
-              gpsAccuracyMeters={deviceGps.accuracyMeters}
-              travelMode={travelMode}
-              onSelectTravelMode={handleSelectTravelMode}
-              routeResult={routeResult}
-              isRoutingLoading={isRoutingLoading}
-              onRetryRoute={() => calculateRoute(waypointPlace, travelMode)}
-              onFitRouteBounds={() => mapRef.current?.fitRouteBounds?.(routeResult?.geometryCoordinates || [])}
-              onClearWaypoint={handleClearWaypoint}
-              onFlyToWaypoint={(p) => mapRef.current?.flyToPlace(p)}
-              onInspectWaypoint={(p) => setSelectedPlace(p)}
-              isArrived={isArrived}
-              lang={lang}
-            />
-          </div>
-        )}
-
-        {/* Right Location Coordinate Inspector Drawer */}
-        <DistrictLocationDrawer
-          place={selectedPlace}
-          onClose={() => setSelectedPlace(null)}
-          onFocusSatellite={(p) => mapRef.current?.flyToPlace(p)}
-          onOrbit={handleOrbitPlace}
-          onShowRoute={handleShowRoute}
-          onClearRoute={handleClearRoute}
-          onAddToTrail={handleAddToCustomTrail}
-          onSetWaypoint={handleSetWaypoint}
-          onStartMissionTrail={(mission) => {
-            const stops = mission.stopSlugs.map((s) => getPlaceBySlug(s)).filter(Boolean) as ExperiencePlace[];
-            handleSelectMission(mission, stops);
-          }}
-          isPlaceInTrail={!!selectedPlace && customTrailPlaces.some((p) => p.slug === selectedPlace.slug)}
-          isRouteActive={isRouteActive}
-          userCoords={userLocationCoords}
-          lang={lang}
-        />
-
-        {/* Autonomous District Tour & 5 Story Trails Controller (hidden when GPS Waypoint bar is active) */}
-        {!waypointPlace && (
-          <DistrictTourController
-            isTouring={isTouring}
-            isPaused={isTourPaused}
-            currentStopIndex={tourStopIndex}
-            activeStoryTrailId={activeStoryTrailId}
-            onStartTour={handleStartTour}
-            onSelectStoryTrail={handleSelectStoryTrail}
-            onPauseToggle={() => setIsTourPaused(!isTourPaused)}
-            onSkipNext={handleSkipNext}
-            onSkipPrev={handleSkipPrev}
-            onStopTour={handleStopTour}
-            onOrbitStop={handleOrbitStop}
-            onInspectStop={() => {}}
-            lang={lang}
-            className={
-              selectedTalukaDetails
-                ? 'bottom-5 left-1/2 -translate-x-1/2 hidden lg:flex'
-                : 'bottom-5 left-1/2 -translate-x-1/2'
-            }
-          />
-        )}
-
-        {/* Bottom-Right Game Camera Controls & Shortcut Guide (Enabled in Radar HUD mode) */}
-        {mapUiMode === 'radar' && (
-          <div className="absolute bottom-4 right-4 z-20 pointer-events-none">
-            <GameControlsHUD
-              onZoomIn={handleZoomIn}
-              onZoomOut={handleZoomOut}
-              onResetView={handleResetView}
-              onRotateLeft={() => mapRef.current?.rotateLeft?.()}
-              onRotateRight={() => mapRef.current?.rotateRight?.()}
-              onPitchUp={() => mapRef.current?.pitchUp?.()}
-              onPitchDown={() => mapRef.current?.pitchDown?.()}
-              onToggleFullscreen={handleToggleFullscreen}
-              onToggleSound={handleToggleSound}
-              isSoundActive={isSoundActive}
+              selectedCategory={selectedCategory}
+              selectedTaluka={selectedTaluka}
+              searchQuery={debouncedSearchQuery}
+              onPlaceSelect={handlePlaceSelect}
+              onTalukaSelect={handleTalukaSelect}
+              onTalukaHover={setHoverTaluka}
+              onCursorMove={noopCursor}
+              onCameraChange={noopCamera}
               is3d={is3d}
-              onToggleTilt={handleToggleTilt}
               lang={lang}
             />
-          </div>
-        )}
-      </div>
 
-      {/* SECTIONS 3–5: Explore By Region (14 Talukas), Featured Destinations, My Journey */}
-      <ExperienceEditorialSections
-        allPlaces={allPlaces}
-        visitedSlugs={profile.visitedSlugs}
-        onExploreRegion={(talukaId) => {
-          setSelectedTaluka(talukaId);
-          mapRef.current?.flyToTaluka?.(talukaId);
-          document.getElementById('pune-3d-map')?.scrollIntoView({ behavior: 'smooth' });
-        }}
-        lang={lang}
-      />
+            {/* Hover-Only Taluka Tooltip (No permanent labels on map) */}
+            {hoveredTalukaDef && hoverTaluka && (
+              <div
+                className="pointer-events-none absolute z-30 rounded-xl border border-amber-400/60 bg-slate-950/90 px-3 py-1.5 text-xs shadow-lg backdrop-blur-md"
+                style={{
+                  left: Math.min(Math.max(12, hoverTaluka.x + 14), 520),
+                  top: Math.max(12, hoverTaluka.y - 42),
+                }}
+              >
+                <div className="font-bold text-amber-300">
+                  {isMr ? hoveredTalukaDef.nameMr : hoveredTalukaDef.nameEn}
+                </div>
+                <div className="text-[11px] text-slate-300">
+                  {talukaCounts[hoveredTalukaDef.id] || 0}{' '}
+                  {isMr ? 'ठिकाणे · क्लिक करा' : 'places · Click to highlight'}
+                </div>
+              </div>
+            )}
+
+            {/* Subtle Helper Hint */}
+            {!selectedPlace && selectedTaluka === 'all' && (
+              <div className="pointer-events-none absolute bottom-3 left-3 z-20 rounded-xl border border-slate-700/80 bg-slate-950/80 px-3 py-1.5 text-xs text-slate-300 backdrop-blur-md">
+                {isMr
+                  ? 'कोणत्याही तालुक्यावर क्लिक करा — सीमा उजळेल व ठिकाणे दिसतील'
+                  : 'Click any Taluka on the map to glow its border and explore its places'}
+              </div>
+            )}
+          </div>
+
+          {/* Right Glassmorphism Inspector Panel (30% on desktop) */}
+          <aside className="lg:col-span-4 flex flex-col rounded-2xl border border-slate-800 bg-slate-900/75 p-5 backdrop-blur-md max-h-[620px] overflow-y-auto">
+            {selectedPlace ? (
+              <div className="flex flex-col gap-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="rounded-full bg-amber-400/15 border border-amber-400/40 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-amber-300">
+                    {selectedPlace.category}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedPlace(null)}
+                    aria-label="Close destination panel"
+                    className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+
+                {selectedPlace.image_url && (
+                  <div className="relative h-44 w-full overflow-hidden rounded-xl border border-slate-800 bg-slate-950">
+                    <img
+                      src={selectedPlace.image_url}
+                      alt={isMr ? selectedPlace.name_mr || selectedPlace.name : selectedPlace.name}
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                )}
+
+                <div>
+                  <h2 className="text-lg font-extrabold text-white">
+                    {isMr ? selectedPlace.name_mr || selectedPlace.name : selectedPlace.name}
+                  </h2>
+                  <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-400">
+                    <MapPin size={13} className="shrink-0 text-amber-400" />
+                    <span>{isMr ? selectedPlace.address_mr || selectedPlace.address : selectedPlace.address}</span>
+                  </p>
+                </div>
+
+                <p className="text-xs leading-relaxed text-slate-300">
+                  {isMr
+                    ? selectedPlace.description_mr || selectedPlace.description
+                    : selectedPlace.description}
+                </p>
+
+                <div className="grid grid-cols-1 gap-2 rounded-xl border border-slate-800 bg-slate-950/60 p-3 text-xs">
+                  {selectedPlace.opening_hours && (
+                    <div className="flex items-start gap-2 text-slate-300">
+                      <Clock size={14} className="mt-0.5 shrink-0 text-amber-400" />
+                      <span>{selectedPlace.opening_hours}</span>
+                    </div>
+                  )}
+                  {selectedPlace.entry_fee && (
+                    <div className="flex items-start gap-2 text-slate-300">
+                      <Ticket size={14} className="mt-0.5 shrink-0 text-emerald-400" />
+                      <span>{selectedPlace.entry_fee}</span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="mt-1 flex flex-wrap gap-2">
+                  <Link
+                    href={`/places/${selectedPlace.slug}`}
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-400 px-3.5 py-2.5 text-xs font-extrabold text-slate-950 hover:bg-amber-300 transition"
+                  >
+                    <span>{isMr ? 'संपूर्ण माहिती पहा' : 'Explore Destination'}</span>
+                    <ExternalLink size={13} />
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openDirectionsModal({
+                        id: selectedPlace.id,
+                        name: selectedPlace.name,
+                        nameMr: selectedPlace.name_mr,
+                        latitude: selectedPlace.latitude,
+                        longitude: selectedPlace.longitude,
+                        address: selectedPlace.address,
+                        addressMr: selectedPlace.address_mr,
+                        slug: selectedPlace.slug,
+                        imageUrl: selectedPlace.image_url,
+                        category: selectedPlace.category_slug,
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2.5 text-xs font-bold text-white hover:border-amber-400/50 transition"
+                  >
+                    <Navigation size={13} />
+                    <span>{isMr ? 'मार्ग' : 'Directions'}</span>
+                  </button>
+                </div>
+              </div>
+            ) : activeTalukaObj ? (
+              <div className="flex flex-col gap-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="rounded-full bg-amber-400/15 border border-amber-400/40 px-2.5 py-0.5 text-[11px] font-bold text-amber-300">
+                    {isMr ? 'निवडलेला तालुका' : 'Selected Taluka'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleResetView}
+                    className="text-xs font-semibold text-slate-400 hover:text-white"
+                  >
+                    {isMr ? 'सर्व तालुके' : 'Show All'}
+                  </button>
+                </div>
+
+                <div>
+                  <h2 className="text-xl font-extrabold text-white">
+                    {isMr ? activeTalukaObj.nameMr : activeTalukaObj.nameEn}
+                  </h2>
+                  <p className="mt-1 text-xs text-slate-400">
+                    {isMr ? 'मुख्यालय:' : 'HQ:'}{' '}
+                    {isMr ? activeTalukaObj.headquartersMr : activeTalukaObj.headquartersEn} ·{' '}
+                    {activeTalukaPlaces.length} {isMr ? 'ठिकाणे' : 'destinations'}
+                  </p>
+                </div>
+
+                <p className="text-xs leading-relaxed text-slate-300">
+                  {isMr ? activeTalukaObj.significanceMr : activeTalukaObj.significanceEn}
+                </p>
+
+                <div className="border-t border-slate-800 pt-3">
+                  <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">
+                    {isMr ? 'या तालुक्यातील ठिकाणे' : 'Destinations in this Taluka'}
+                  </h3>
+                  <div className="flex flex-col gap-2">
+                    {activeTalukaPlaces.slice(0, 12).map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => handlePlaceSelect(p)}
+                        className="flex items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950/60 px-3 py-2 text-left hover:border-amber-400/50 transition"
+                      >
+                        <div className="min-w-0">
+                          <div className="truncate text-xs font-bold text-white">
+                            {isMr ? p.name_mr || p.name : p.name}
+                          </div>
+                          <div className="text-[11px] text-slate-400">{p.category}</div>
+                        </div>
+                        <span className="text-xs font-bold text-amber-400">→</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-4">
+                <div>
+                  <h2 className="text-lg font-extrabold text-white">
+                    {isMr ? 'पुणे जिल्हा नकाशा मार्गदर्शक' : 'Pune District Explorer'}
+                  </h2>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-300">
+                    {isMr
+                      ? 'नकाशावर कोणत्याही तालुक्यावर किंवा ठिकाणाच्या चिन्हावर क्लिक करा. निवडलेल्या तालुक्याची सीमा सोनेरी प्रकाशाने उजळेल.'
+                      : 'Select any Taluka on the map or below to illuminate its border and browse its forts, temples, heritage wadas, and nature spots.'}
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5 text-center">
+                  <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+                    <div className="text-xl font-extrabold text-amber-300">{PUNE_TALUKAS.length}</div>
+                    <div className="text-[11px] text-slate-400">{isMr ? 'तालुके' : 'Talukas'}</div>
+                  </div>
+                  <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+                    <div className="text-xl font-extrabold text-emerald-400">{allPlaces.length}</div>
+                    <div className="text-[11px] text-slate-400">{isMr ? 'ठिकाणे' : 'Places'}</div>
+                  </div>
+                </div>
+
+                <div className="border-t border-slate-800 pt-3">
+                  <div className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">
+                    {isMr ? 'झटपट तालुका निवडा' : 'Quick Select Taluka'}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {PUNE_TALUKAS.map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => handleTalukaSelect(t.id)}
+                        className="rounded-lg border border-slate-800 bg-slate-950/70 px-2.5 py-1 text-[11px] font-semibold text-slate-300 hover:border-amber-400/60 hover:text-amber-300 transition"
+                      >
+                        {isMr ? t.nameMr : t.nameEn.replace(' Taluka', '')} ({talukaCounts[t.id] || 0})
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+          </aside>
+        </div>
+      </section>
+
+      {/* Section 3: Explore by Taluka */}
+      <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 border-t border-slate-900">
+        <div className="mb-5 flex items-center justify-between gap-4">
+          <div>
+            <h2 className="text-xl font-extrabold text-white">
+              {isMr ? 'तालुक्यानुसार एक्सप्लोर करा' : 'Explore by Taluka'}
+            </h2>
+            <p className="text-xs text-slate-400">
+              {isMr
+                ? 'कोणत्याही तालुक्यावर क्लिक करून थेट नकाशावर पहा'
+                : 'Click a region card to highlight its glowing border and focus the map'}
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+          {PUNE_TALUKAS.map((t) => {
+            const isActive = selectedTaluka === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => {
+                  handleTalukaSelect(t.id);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className={`rounded-2xl border p-4 text-left transition ${
+                  isActive
+                    ? 'border-amber-400 bg-amber-400/10 shadow-lg shadow-amber-500/10'
+                    : 'border-slate-800 bg-slate-900/60 hover:border-amber-400/50 hover:bg-slate-900'
+                }`}
+              >
+                <div className="text-sm font-bold text-white">
+                  {isMr ? t.nameMr : t.nameEn.replace(' Taluka', '')}
+                </div>
+                <div className="mt-1 text-xs text-amber-300 font-semibold">
+                  {talukaCounts[t.id] || 0} {isMr ? 'ठिकाणे' : 'places'}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Section 4: Featured Destinations & My Journey */}
+      <section className="mx-auto max-w-7xl px-4 pb-14 pt-4 sm:px-6">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-xl font-extrabold text-white">
+            {isMr ? 'प्रमुख प्रमाणित ठिकाणे' : 'Featured Verified Destinations'}
+          </h2>
+          <Link
+            href="/journey"
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2 text-xs font-bold text-amber-300 hover:border-amber-400/60 transition"
+          >
+            <Footprints size={14} />
+            <span>{isMr ? 'माझी सफर (My Journey)' : 'Open My Journey'}</span>
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {featuredPlaces.map((p) => (
+            <Link
+              key={p.id}
+              href={`/places/${p.slug}`}
+              className="group overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/70 hover:border-amber-400/50 transition flex flex-col"
+            >
+              {p.image_url && (
+                <div className="h-40 w-full overflow-hidden bg-slate-950">
+                  <img
+                    src={p.image_url}
+                    alt={isMr ? p.name_mr || p.name : p.name}
+                    loading="lazy"
+                    className="h-full w-full object-cover group-hover:scale-105 transition duration-300"
+                  />
+                </div>
+              )}
+              <div className="p-4 flex flex-col gap-1">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400">
+                  {p.category}
+                </span>
+                <h3 className="text-sm font-extrabold text-white">
+                  {isMr ? p.name_mr || p.name : p.name}
+                </h3>
+                <p className="text-xs text-slate-400 line-clamp-2">
+                  {isMr ? p.description_mr || p.description : p.description}
+                </p>
+              </div>
+            </Link>
+          ))}
+        </div>
+      </section>
     </main>
   );
 }
