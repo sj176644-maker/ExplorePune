@@ -68,7 +68,12 @@ service cloud.firestore {
     // Validates optional render settings map on memories documents.
     function isValidMemorySettings(s) {
       return s is map &&
-        s.keys().hasOnly(['customTitle', 'customDateText', 'fontChoice', 'accentColor', 'paperTone', 'selectedPhotoIds', 'photoCrop', 'collageSeed']) &&
+        s.keys().hasOnly([
+          'customTitle', 'customDateText', 'fontChoice', 'accentColor', 'paperTone',
+          'selectedPhotoIds', 'photoCrop', 'collageSeed',
+          'customCaption', 'textPosition', 'brightness', 'contrast', 'saturation',
+          'warmth', 'exposure', 'rotation', 'filterPreset', 'frameStyle', 'layoutOverride'
+        ]) &&
         (!('customTitle' in s) || s.customTitle == null || (s.customTitle is string && s.customTitle.size() <= 120)) &&
         (!('customDateText' in s) || s.customDateText == null || (s.customDateText is string && s.customDateText.size() <= 64)) &&
         (!('fontChoice' in s) || s.fontChoice in ['editorial', 'modern', 'heritage', 'script']) &&
@@ -76,7 +81,18 @@ service cloud.firestore {
         (!('paperTone' in s) || s.paperTone in ['ivory', 'sand', 'charcoal', 'sage']) &&
         (!('selectedPhotoIds' in s) || (s.selectedPhotoIds is list && s.selectedPhotoIds.size() <= 50)) &&
         (!('photoCrop' in s) || isValidPhotoCrop(s.photoCrop)) &&
-        (!('collageSeed' in s) || s.collageSeed is number);
+        (!('collageSeed' in s) || s.collageSeed is number) &&
+        (!('customCaption' in s) || s.customCaption == null || (s.customCaption is string && s.customCaption.size() <= 300)) &&
+        (!('textPosition' in s) || s.textPosition in ['bottom', 'top', 'overlay']) &&
+        (!('brightness' in s) || (s.brightness is number && s.brightness >= -1000 && s.brightness <= 1000)) &&
+        (!('contrast' in s) || (s.contrast is number && s.contrast >= -1000 && s.contrast <= 1000)) &&
+        (!('saturation' in s) || (s.saturation is number && s.saturation >= -1000 && s.saturation <= 1000)) &&
+        (!('warmth' in s) || (s.warmth is number && s.warmth >= -1000 && s.warmth <= 1000)) &&
+        (!('exposure' in s) || (s.exposure is number && s.exposure >= -1000 && s.exposure <= 1000)) &&
+        (!('rotation' in s) || (s.rotation is number && s.rotation >= -360 && s.rotation <= 360)) &&
+        (!('filterPreset' in s) || s.filterPreset in ['none', 'sahyadri', 'vintage', 'golden', 'monochrome', 'vivid']) &&
+        (!('frameStyle' in s) || s.frameStyle in ['none', 'minimal', 'polaroid', 'editorial', 'stamp']) &&
+        (!('layoutOverride' in s) || s.layoutOverride == null || (s.layoutOverride is string && s.layoutOverride.size() <= 64));
     }
 
     // Validates memories document schema on create and update.

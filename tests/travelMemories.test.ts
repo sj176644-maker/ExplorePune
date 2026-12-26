@@ -14,6 +14,7 @@ import {
   saveUserMemoryPhoto,
 } from '@/lib/memories/storage';
 import { render, exportCanvasToBlob } from '@/lib/memories/renderer';
+import { computeMemorySuggestions } from '@/lib/memories/suggestions';
 import { MEMORY_SIZES, type MemoryRenderSettings } from '@/lib/memories/types';
 import type { DestinationVisitRecord } from '@/lib/memoryAlbumStorage';
 
@@ -186,5 +187,110 @@ describe('My Travel Memories — Comprehensive Verification Suite', () => {
     expect(pngBlob.type).toBe('image/png');
     expect(jpgBlob.type).toBe('image/jpeg');
     expect(calls.length).toBeGreaterThan(0);
+  });
+
+  it('7. Supports 5 aspect ratios including 9:16 IG Story and High-Res Poster plus Studio settings', async () => {
+    expect(Object.keys(MEMORY_SIZES)).toEqual(['portrait', 'story', 'square', 'landscape', 'poster']);
+    expect(MEMORY_SIZES.story.width).toBe(1080);
+    expect(MEMORY_SIZES.story.height).toBe(1920);
+    expect(MEMORY_SIZES.poster.width).toBe(1600);
+    expect(MEMORY_SIZES.poster.height).toBe(2400);
+
+    const mockCtx: any = {
+      canvas: { width: 1080, height: 1920 },
+      fillStyle: '#000',
+      strokeStyle: '#000',
+      lineWidth: 1,
+      font: '16px sans-serif',
+      textAlign: 'left',
+      filter: 'none',
+      save: () => {},
+      restore: () => {},
+      fillRect: () => {},
+      strokeRect: () => {},
+      beginPath: () => {},
+      moveTo: () => {},
+      lineTo: () => {},
+      arc: () => {},
+      arcTo: () => {},
+      quadraticCurveTo: () => {},
+      closePath: () => {},
+      clip: () => {},
+      fill: () => {},
+      stroke: () => {},
+      translate: () => {},
+      rotate: () => {},
+      fillText: () => {},
+      measureText: (txt: string) => ({ width: txt.length * 12 }),
+      createLinearGradient: () => ({ addColorStop: () => {} }),
+      drawImage: () => {},
+    };
+
+    const studioSettings: MemoryRenderSettings = {
+      fontChoice: 'heritage',
+      accentColor: '#B45309',
+      paperTone: 'sand',
+      photoCrop: { x: 0.1, y: -0.1, zoom: 1.3 },
+      customCaption: 'Morning mist over Sinhagad bastions.',
+      textPosition: 'top',
+      brightness: 115,
+      contrast: 110,
+      saturation: 120,
+      warmth: 15,
+      exposure: 10,
+      rotation: 90,
+      filterPreset: 'sahyadri',
+      frameStyle: 'polaroid',
+    };
+
+    await render(
+      mockCtx,
+      'place',
+      {
+        kind: 'place',
+        payload: {
+          placeName: 'Sinhagad Fort',
+          locationText: 'Donje Gaon, Pune',
+          visitDateText: '2026-12-20',
+          photoUrl: null,
+          theme: ALL_PLACE_THEMES[0],
+        },
+      },
+      studioSettings,
+      'story'
+    );
+  });
+
+  it('8. Computes smart auto-suggestions strictly from real visits without inventing empty data', () => {
+    const emptySuggestions = computeMemorySuggestions([], [], placesCatalog as any, false);
+    expect(emptySuggestions).toEqual([]);
+
+    const sampleVisits: DestinationVisitRecord[] = [
+      {
+        id: 'v1',
+        placeId: 'sinhagad-fort',
+        placeSlug: 'sinhagad-fort',
+        placeName: 'Sinhagad Fort',
+        visitDate: '2026-12-15',
+        visitedDate: '2026-12-15T10:00:00+05:30',
+        createdAt: '2026-12-15T10:00:00+05:30',
+      },
+      {
+        id: 'v2',
+        placeId: 'shaniwar-wada',
+        placeSlug: 'shaniwar-wada',
+        placeName: 'Shaniwar Wada',
+        visitDate: '2026-12-15',
+        visitedDate: '2026-12-15T15:00:00+05:30',
+        createdAt: '2026-12-15T15:00:00+05:30',
+      },
+    ];
+
+    const suggestions = computeMemorySuggestions(sampleVisits, [], placesCatalog as any, false);
+    expect(suggestions.map((s) => s.category)).toEqual(['place', 'day_trip', 'monthly', 'yearly']);
+    expect(suggestions[0].slug).toBe('sinhagad-fort');
+    expect(suggestions[1].dayKey).toBe('2026-12-15');
+    expect(suggestions[2].month).toBe(12);
+    expect(suggestions[3].year).toBe(2026);
   });
 });

@@ -12,6 +12,13 @@ import {
   MapPin,
   Layers,
   Sparkles,
+  RotateCw,
+  Sliders,
+  Undo2,
+  Redo2,
+  ArrowUp,
+  ArrowDown,
+  Wand2,
 } from 'lucide-react';
 import type { DestinationVisitRecord } from '@/lib/memoryAlbumStorage';
 import {
@@ -31,9 +38,12 @@ import {
   saveUserMemory,
   saveUserMemoryPhoto,
 } from '@/lib/memories/storage';
+import { computeMemorySuggestions, type MemorySuggestion } from '@/lib/memories/suggestions';
 import {
   MEMORY_SIZES,
   type MemoryCategory,
+  type MemoryFilterPreset,
+  type MemoryFrameStyle,
   type MemoryPhotoRecord,
   type MemoryRecord,
   type MemoryRenderSettings,
@@ -61,6 +71,23 @@ const CURATED_ACCENTS = [
   { label: 'Cerulean', color: '#0369A1' },
   { label: 'Gold', color: '#D97706' },
   { label: 'Basalt', color: '#475569' },
+];
+
+const FILTER_PRESETS: Array<{ key: MemoryFilterPreset; label: string }> = [
+  { key: 'none', label: 'Original' },
+  { key: 'sahyadri', label: 'Sahyadri' },
+  { key: 'vintage', label: 'Vintage' },
+  { key: 'golden', label: 'Golden' },
+  { key: 'monochrome', label: 'B&W' },
+  { key: 'vivid', label: 'Vivid' },
+];
+
+const FRAME_STYLES: Array<{ key: MemoryFrameStyle; label: string }> = [
+  { key: 'minimal', label: 'Minimal' },
+  { key: 'editorial', label: 'Editorial' },
+  { key: 'polaroid', label: 'Polaroid' },
+  { key: 'stamp', label: 'Stamp' },
+  { key: 'none', label: 'None' },
 ];
 
 export default function MyTravelMemoriesSection({
@@ -97,12 +124,54 @@ export default function MyTravelMemoriesSection({
   const [settings, setSettings] = useState<MemoryRenderSettings>({
     customTitle: '',
     customDateText: '',
+    customCaption: '',
+    textPosition: 'bottom',
     fontChoice: 'editorial',
     accentColor: '#047857',
     paperTone: 'ivory',
     photoCrop: { x: 0, y: 0, zoom: 1 },
     collageSeed: 0,
+    brightness: 100,
+    contrast: 100,
+    saturation: 100,
+    warmth: 0,
+    exposure: 0,
+    rotation: 0,
+    filterPreset: 'none',
+    frameStyle: 'minimal',
   });
+  const [undoStack, setUndoStack] = useState<MemoryRenderSettings[]>([]);
+  const [redoStack, setRedoStack] = useState<MemoryRenderSettings[]>([]);
+  const [showAdjustments, setShowAdjustments] = useState<boolean>(false);
+
+  const applyStudioChange = (updater: (prev: MemoryRenderSettings) => MemoryRenderSettings) => {
+    setSettings((prev) => {
+      const next = updater(prev);
+      setUndoStack((stack) => [...stack.slice(-19), prev]);
+      setRedoStack([]);
+      return next;
+    });
+  };
+
+  const handleUndo = () => {
+    setUndoStack((stack) => {
+      if (stack.length === 0) return stack;
+      const previous = stack[stack.length - 1];
+      setRedoStack((r) => [...r.slice(-19), settings]);
+      setSettings(previous);
+      return stack.slice(0, -1);
+    });
+  };
+
+  const handleRedo = () => {
+    setRedoStack((stack) => {
+      if (stack.length === 0) return stack;
+      const next = stack[stack.length - 1];
+      setUndoStack((u) => [...u.slice(-19), settings]);
+      setSettings(next);
+      return stack.slice(0, -1);
+    });
+  };
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -214,16 +283,32 @@ export default function MyTravelMemoriesSection({
         totalPlaces: 0,
         stops: [],
       };
+      const orderedStops = (() => {
+        const order = settings.selectedPhotoIds;
+        if (!order || order.length === 0) return group.stops;
+        const byId = new Map(group.stops.map((s) => [s.visitId, s]));
+        const picked = order.map((id) => byId.get(id)).filter((s): s is NonNullable<typeof s> => Boolean(s));
+        const remaining = group.stops.filter((s) => !order.includes(s.visitId));
+        return [...picked, ...remaining];
+      })();
       return {
         kind: 'day_trip',
-        payload: { ...group, theme: activeTheme },
+        payload: { ...group, stops: orderedStops, theme: activeTheme },
       };
     }
 
     if (activeCategory === 'monthly') {
+      const orderedPhotos = (() => {
+        const order = settings.selectedPhotoIds;
+        if (!order || order.length === 0) return monthlyGroup.highlightPhotos;
+        const bySlug = new Map(monthlyGroup.highlightPhotos.map((p) => [p.slug, p]));
+        const picked = order.map((slug) => bySlug.get(slug)).filter((p): p is NonNullable<typeof p> => Boolean(p));
+        const remaining = monthlyGroup.highlightPhotos.filter((p) => !order.includes(p.slug));
+        return [...picked, ...remaining];
+      })();
       return {
         kind: 'monthly',
-        payload: { ...monthlyGroup, theme: activeTheme },
+        payload: { ...monthlyGroup, highlightPhotos: orderedPhotos, theme: activeTheme },
       };
     }
 
@@ -242,7 +327,31 @@ export default function MyTravelMemoriesSection({
     monthlyGroup,
     yearlyGroup,
     activeTheme,
+    settings.selectedPhotoIds,
   ]);
+
+  const suggestions = useMemo(
+    () => computeMemorySuggestions(visits, userPhotos, allPlaces, isMr),
+    [visits, userPhotos, allPlaces, isMr]
+  );
+
+  const handleApplySuggestion = (s: MemorySuggestion) => {
+    setActiveCategory(s.category);
+    if (s.slug) setSelectedSlug(s.slug);
+    if (s.dayKey) setSelectedDayKey(s.dayKey);
+    if (s.year) setSelectedYear(s.year);
+    if (s.month) setSelectedMonth(s.month);
+    setStatusMessage(s.title);
+  };
+
+  const moveCollageItem = (ids: string[], index: number, delta: -1 | 1) => {
+    const target = index + delta;
+    if (target < 0 || target >= ids.length) return;
+    const next = [...ids];
+    const [moved] = next.splice(index, 1);
+    next.splice(target, 0, moved);
+    applyStudioChange((prev) => ({ ...prev, selectedPhotoIds: next }));
+  };
 
   // Single Canvas 2D render path for live preview
   useEffect(() => {
@@ -409,6 +518,46 @@ export default function MyTravelMemoriesSection({
           ))}
         </div>
       </div>
+
+      {/* Smart "Create My Memory Automatically" Suggestions */}
+      {suggestions.length > 0 && (
+        <div
+          style={{
+            marginBottom: 14,
+            padding: '10px 12px',
+            borderRadius: 12,
+            background: 'var(--surface-secondary)',
+            border: '1px solid var(--line)',
+          }}
+        >
+          <div style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--primary)', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
+            <Wand2 size={13} />
+            <span>{isMr ? 'स्मार्ट सूचना (तुमच्या प्रवासावरून)' : 'Create My Memory Automatically'}</span>
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {suggestions.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => handleApplySuggestion(s)}
+                className="btn outline"
+                style={{
+                  padding: '6px 10px',
+                  fontSize: 12,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'flex-start',
+                  textAlign: 'left',
+                  gap: 1,
+                }}
+              >
+                <span style={{ fontWeight: 700, color: 'var(--ink)' }}>{s.title}</span>
+                <span style={{ fontSize: 10.5, color: 'var(--muted)' }}>{s.subtitle}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* 4 Memory Type Tabs (strict order: Place, Day trip, Monthly, Yearly) */}
       <div
@@ -682,7 +831,7 @@ export default function MyTravelMemoriesSection({
             </label>
           </div>
 
-          {/* Display-Only Title & Date */}
+          {/* Display-Only Title, Date & Studio Caption */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, fontWeight: 700 }}>
               <span>Display Title (optional)</span>
@@ -691,7 +840,7 @@ export default function MyTravelMemoriesSection({
                 maxLength={80}
                 placeholder="Custom headline…"
                 value={settings.customTitle || ''}
-                onChange={(e) => setSettings((prev) => ({ ...prev, customTitle: e.target.value }))}
+                onChange={(e) => applyStudioChange((prev) => ({ ...prev, customTitle: e.target.value }))}
                 style={{ padding: '8px 10px', borderRadius: 10, border: '1px solid var(--border)', background: 'var(--card)', color: 'var(--ink)' }}
               />
             </label>
@@ -702,22 +851,53 @@ export default function MyTravelMemoriesSection({
                 maxLength={40}
                 placeholder="e.g. Winter 2026"
                 value={settings.customDateText || ''}
-                onChange={(e) => setSettings((prev) => ({ ...prev, customDateText: e.target.value }))}
+                onChange={(e) => applyStudioChange((prev) => ({ ...prev, customDateText: e.target.value }))}
                 style={{ padding: '8px 10px', borderRadius: 10, border: '1px solid var(--border)', background: 'var(--card)', color: 'var(--ink)' }}
               />
             </label>
           </div>
 
-          {/* Fonts & Paper Tone */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 10, alignItems: 'end' }}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, fontWeight: 700 }}>
+              <span>Personal Caption (optional)</span>
+              <input
+                type="text"
+                maxLength={240}
+                placeholder="Write a personal note for this memory…"
+                value={settings.customCaption || ''}
+                onChange={(e) => applyStudioChange((prev) => ({ ...prev, customCaption: e.target.value }))}
+                style={{ padding: '8px 10px', borderRadius: 10, border: '1px solid var(--border)', background: 'var(--card)', color: 'var(--ink)' }}
+              />
+            </label>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, fontWeight: 700 }}>
+              <span>Text Position</span>
+              <select
+                value={settings.textPosition || 'bottom'}
+                onChange={(e) =>
+                  applyStudioChange((prev) => ({
+                    ...prev,
+                    textPosition: e.target.value as MemoryRenderSettings['textPosition'],
+                  }))
+                }
+                style={{ padding: '8px 10px', borderRadius: 10, border: '1px solid var(--border)', background: 'var(--card)', color: 'var(--ink)' }}
+              >
+                <option value="bottom">Bottom</option>
+                <option value="top">Top</option>
+                <option value="overlay">Overlay</option>
+              </select>
+            </label>
+          </div>
+
+          {/* Fonts, Paper Tone & Frame Style */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
             <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, fontWeight: 700 }}>
               <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                <Layers size={13} /> Font Style
+                <Layers size={13} /> Font
               </span>
               <select
                 value={settings.fontChoice}
                 onChange={(e) =>
-                  setSettings((prev) => ({
+                  applyStudioChange((prev) => ({
                     ...prev,
                     fontChoice: e.target.value as MemoryRenderSettings['fontChoice'],
                   }))
@@ -736,7 +916,7 @@ export default function MyTravelMemoriesSection({
               <select
                 value={settings.paperTone}
                 onChange={(e) =>
-                  setSettings((prev) => ({
+                  applyStudioChange((prev) => ({
                     ...prev,
                     paperTone: e.target.value as MemoryRenderSettings['paperTone'],
                   }))
@@ -749,7 +929,252 @@ export default function MyTravelMemoriesSection({
                 <option value="charcoal">Night Charcoal</option>
               </select>
             </label>
+
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, fontWeight: 700 }}>
+              <span>Frame</span>
+              <select
+                value={settings.frameStyle || 'minimal'}
+                onChange={(e) =>
+                  applyStudioChange((prev) => ({
+                    ...prev,
+                    frameStyle: e.target.value as MemoryFrameStyle,
+                  }))
+                }
+                style={{ padding: '8px 10px', borderRadius: 10, border: '1px solid var(--border)', background: 'var(--card)', color: 'var(--ink)' }}
+              >
+                {FRAME_STYLES.map((f) => (
+                  <option key={f.key} value={f.key}>
+                    {f.label}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
+
+          {/* Filter Presets & Studio Toolbar (Undo/Redo/Rotate/Adjustments) */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+              <span style={{ fontSize: 12, fontWeight: 700 }}>Filter:</span>
+              {FILTER_PRESETS.map((fp) => {
+                const active = (settings.filterPreset || 'none') === fp.key;
+                return (
+                  <button
+                    key={fp.key}
+                    type="button"
+                    onClick={() => applyStudioChange((prev) => ({ ...prev, filterPreset: fp.key }))}
+                    className={`btn ${active ? '' : 'outline'}`}
+                    style={{ padding: '4px 9px', fontSize: 11.5 }}
+                  >
+                    {fp.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+              <button
+                type="button"
+                className="btn outline"
+                onClick={handleUndo}
+                disabled={undoStack.length === 0}
+                style={{ padding: '5px 9px', fontSize: 11.5, display: 'inline-flex', alignItems: 'center', gap: 4 }}
+              >
+                <Undo2 size={13} /> Undo
+              </button>
+              <button
+                type="button"
+                className="btn outline"
+                onClick={handleRedo}
+                disabled={redoStack.length === 0}
+                style={{ padding: '5px 9px', fontSize: 11.5, display: 'inline-flex', alignItems: 'center', gap: 4 }}
+              >
+                <Redo2 size={13} /> Redo
+              </button>
+              <button
+                type="button"
+                className="btn outline"
+                onClick={() =>
+                  applyStudioChange((prev) => ({
+                    ...prev,
+                    rotation: (((prev.rotation || 0) + 90) % 360) as 0 | 90 | 180 | 270,
+                  }))
+                }
+                style={{ padding: '5px 9px', fontSize: 11.5, display: 'inline-flex', alignItems: 'center', gap: 4 }}
+              >
+                <RotateCw size={13} /> Rotate 90°
+              </button>
+              <button
+                type="button"
+                className={`btn ${showAdjustments ? '' : 'outline'}`}
+                onClick={() => setShowAdjustments((v) => !v)}
+                style={{ padding: '5px 9px', fontSize: 11.5, display: 'inline-flex', alignItems: 'center', gap: 4 }}
+              >
+                <Sliders size={13} /> Light & Color
+              </button>
+            </div>
+
+            {showAdjustments && (
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
+                  gap: 10,
+                  padding: 10,
+                  borderRadius: 10,
+                  background: 'var(--surface-secondary)',
+                  border: '1px solid var(--line)',
+                }}
+              >
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 2, fontSize: 11, fontWeight: 700 }}>
+                  <span>Brightness ({Math.round(settings.brightness ?? 100)}%)</span>
+                  <input
+                    type="range"
+                    min={50}
+                    max={160}
+                    step={5}
+                    value={settings.brightness ?? 100}
+                    onChange={(e) => setSettings((p) => ({ ...p, brightness: Number(e.target.value) }))}
+                  />
+                </label>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 2, fontSize: 11, fontWeight: 700 }}>
+                  <span>Contrast ({Math.round(settings.contrast ?? 100)}%)</span>
+                  <input
+                    type="range"
+                    min={50}
+                    max={160}
+                    step={5}
+                    value={settings.contrast ?? 100}
+                    onChange={(e) => setSettings((p) => ({ ...p, contrast: Number(e.target.value) }))}
+                  />
+                </label>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 2, fontSize: 11, fontWeight: 700 }}>
+                  <span>Saturation ({Math.round(settings.saturation ?? 100)}%)</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={200}
+                    step={5}
+                    value={settings.saturation ?? 100}
+                    onChange={(e) => setSettings((p) => ({ ...p, saturation: Number(e.target.value) }))}
+                  />
+                </label>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 2, fontSize: 11, fontWeight: 700 }}>
+                  <span>Warmth ({settings.warmth ?? 0})</span>
+                  <input
+                    type="range"
+                    min={-50}
+                    max={50}
+                    step={5}
+                    value={settings.warmth ?? 0}
+                    onChange={(e) => setSettings((p) => ({ ...p, warmth: Number(e.target.value) }))}
+                  />
+                </label>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 2, fontSize: 11, fontWeight: 700 }}>
+                  <span>Exposure ({settings.exposure ?? 0})</span>
+                  <input
+                    type="range"
+                    min={-50}
+                    max={50}
+                    step={5}
+                    value={settings.exposure ?? 0}
+                    onChange={(e) => setSettings((p) => ({ ...p, exposure: Number(e.target.value) }))}
+                  />
+                </label>
+                <div style={{ display: 'flex', alignItems: 'flex-end' }}>
+                  <button
+                    type="button"
+                    className="btn outline"
+                    onClick={() =>
+                      applyStudioChange((p) => ({
+                        ...p,
+                        brightness: 100,
+                        contrast: 100,
+                        saturation: 100,
+                        warmth: 0,
+                        exposure: 0,
+                        rotation: 0,
+                        filterPreset: 'none',
+                      }))
+                    }
+                    style={{ padding: '4px 8px', fontSize: 11 }}
+                  >
+                    Reset Photo
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Collage Photo Order (Day Trip & Monthly, reuses existing records) */}
+          {renderData.kind === 'day_trip' && renderData.payload.stops.length > 1 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: 10, borderRadius: 10, background: 'var(--surface-secondary)', border: '1px solid var(--line)' }}>
+              <span style={{ fontSize: 11.5, fontWeight: 700 }}>Reorder Day Trip Stops</span>
+              {renderData.payload.stops.slice(0, 6).map((stop, idx, arr) => (
+                <div key={stop.visitId} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12, gap: 8 }}>
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {idx + 1}. {stop.name}
+                  </span>
+                  <div style={{ display: 'flex', gap: 4 }}>
+                    <button
+                      type="button"
+                      className="btn outline"
+                      disabled={idx === 0}
+                      aria-label={`Move ${stop.name} up`}
+                      onClick={() => moveCollageItem(arr.map((s) => s.visitId), idx, -1)}
+                      style={{ padding: '2px 6px' }}
+                    >
+                      <ArrowUp size={12} />
+                    </button>
+                    <button
+                      type="button"
+                      className="btn outline"
+                      disabled={idx === arr.length - 1}
+                      aria-label={`Move ${stop.name} down`}
+                      onClick={() => moveCollageItem(arr.map((s) => s.visitId), idx, 1)}
+                      style={{ padding: '2px 6px' }}
+                    >
+                      <ArrowDown size={12} />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {renderData.kind === 'monthly' && renderData.payload.highlightPhotos.length > 1 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: 10, borderRadius: 10, background: 'var(--surface-secondary)', border: '1px solid var(--line)' }}>
+              <span style={{ fontSize: 11.5, fontWeight: 700 }}>Reorder Monthly Highlight Photos</span>
+              {renderData.payload.highlightPhotos.slice(0, 6).map((hp, idx, arr) => (
+                <div key={hp.slug} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12, gap: 8 }}>
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {idx + 1}. {hp.placeName}
+                  </span>
+                  <div style={{ display: 'flex', gap: 4 }}>
+                    <button
+                      type="button"
+                      className="btn outline"
+                      disabled={idx === 0}
+                      aria-label={`Move ${hp.placeName} up`}
+                      onClick={() => moveCollageItem(arr.map((p) => p.slug), idx, -1)}
+                      style={{ padding: '2px 6px' }}
+                    >
+                      <ArrowUp size={12} />
+                    </button>
+                    <button
+                      type="button"
+                      className="btn outline"
+                      disabled={idx === arr.length - 1}
+                      aria-label={`Move ${hp.placeName} down`}
+                      onClick={() => moveCollageItem(arr.map((p) => p.slug), idx, 1)}
+                      style={{ padding: '2px 6px' }}
+                    >
+                      <ArrowDown size={12} />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
 
           {/* Curated Accent Colors */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>

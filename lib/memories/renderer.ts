@@ -99,6 +99,42 @@ function drawDesignedPlaceholder(
   ctx.restore();
 }
 
+function buildFilterString(settings?: MemoryRenderSettings): string {
+  if (!settings) return 'none';
+  let bright = (settings.brightness ?? 100) + (settings.exposure ?? 0) * 0.6;
+  let contr = settings.contrast ?? 100;
+  let sat = settings.saturation ?? 100;
+  let sepia = Math.max(0, settings.warmth ?? 0) * 0.7;
+  const hue = (settings.warmth ?? 0) < 0 ? (settings.warmth ?? 0) * 0.35 : 0;
+
+  switch (settings.filterPreset) {
+    case 'sahyadri':
+      contr += 8;
+      sat += 18;
+      break;
+    case 'vintage':
+      sepia += 32;
+      contr -= 6;
+      bright += 4;
+      break;
+    case 'golden':
+      sepia += 22;
+      sat += 15;
+      bright += 6;
+      break;
+    case 'monochrome':
+      sat = 0;
+      contr += 14;
+      break;
+    case 'vivid':
+      sat += 32;
+      contr += 12;
+      break;
+  }
+
+  return `brightness(${Math.max(40, Math.min(180, bright))}%) contrast(${Math.max(50, Math.min(180, contr))}%) saturate(${Math.max(0, Math.min(240, sat))}%) sepia(${Math.max(0, Math.min(100, sepia))}%) hue-rotate(${hue}deg)`;
+}
+
 function drawPhotoWithCrop(
   ctx: CanvasRenderingContext2D,
   img: HTMLImageElement | null,
@@ -108,7 +144,8 @@ function drawPhotoWithCrop(
   h: number,
   crop: PhotoCrop,
   accent: string,
-  fallbackLabel: string
+  fallbackLabel: string,
+  settings?: MemoryRenderSettings
 ) {
   ctx.save();
   drawRoundedRect(ctx, x, y, w, h, 18);
@@ -120,22 +157,31 @@ function drawPhotoWithCrop(
     return;
   }
 
+  const rot = settings?.rotation ?? 0;
+  const rad = (rot * Math.PI) / 180;
+  const rotated90 = rot === 90 || rot === 270;
   const iw = img.naturalWidth || img.width;
   const ih = img.naturalHeight || img.height;
-  const baseScale = Math.max(w / iw, h / ih);
+  const effW = rotated90 ? ih : iw;
+  const effH = rotated90 ? iw : ih;
+
+  const baseScale = Math.max(w / effW, h / effH);
   const zoom = Math.max(1, Math.min(3, crop?.zoom || 1));
   const drawW = iw * baseScale * zoom;
   const drawH = ih * baseScale * zoom;
 
-  const maxOffsetX = Math.max(0, (drawW - w) / 2);
-  const maxOffsetY = Math.max(0, (drawH - h) / 2);
+  const maxOffsetX = Math.max(0, (effW * baseScale * zoom - w) / 2);
+  const maxOffsetY = Math.max(0, (effH * baseScale * zoom - h) / 2);
   const panX = Math.max(-1, Math.min(1, crop?.x || 0)) * maxOffsetX;
   const panY = Math.max(-1, Math.min(1, crop?.y || 0)) * maxOffsetY;
 
-  const dx = x + (w - drawW) / 2 + panX;
-  const dy = y + (h - drawH) / 2 + panY;
+  if ('filter' in ctx) {
+    (ctx as any).filter = buildFilterString(settings);
+  }
 
-  ctx.drawImage(img, dx, dy, drawW, drawH);
+  ctx.translate(x + w / 2 + panX, y + h / 2 + panY);
+  if (rad) ctx.rotate(rad);
+  ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
   ctx.restore();
 }
 
@@ -287,10 +333,18 @@ export async function render(
   ctx.fillStyle = tone.bg;
   ctx.fillRect(0, 0, W, H);
 
-  // Outer postcard frame
-  ctx.strokeStyle = `${accent}44`;
-  ctx.lineWidth = 4;
-  ctx.strokeRect(28, 28, W - 56, H - 56);
+  // Outer frame based on frameStyle
+  if (settings.frameStyle !== 'none') {
+    ctx.strokeStyle = settings.frameStyle === 'stamp' ? accent : `${accent}44`;
+    ctx.lineWidth = settings.frameStyle === 'editorial' ? 8 : 4;
+    if (settings.frameStyle === 'stamp' && typeof ctx.setLineDash === 'function') {
+      ctx.setLineDash([16, 10]);
+    }
+    ctx.strokeRect(28, 28, W - 56, H - 56);
+    if (typeof ctx.setLineDash === 'function') {
+      ctx.setLineDash([]);
+    }
+  }
   ctx.restore();
 
   // Destination Motif Watermark
@@ -301,6 +355,7 @@ export async function render(
     const img = await loadCanvasImage(p.photoUrl);
     const title = (settings.customTitle || p.placeName).trim();
     const dateText = (settings.customDateText || p.visitDateText).trim();
+    const captionText = (settings.customCaption || p.theme.caption).trim();
 
     if (size === 'landscape') {
       // 1920x1080 Split Scrapbook Layout
@@ -317,7 +372,7 @@ export async function render(
       ctx.fillRect(-photoW / 2 - 20, -photoH / 2 - 20, photoW + 40, photoH + 56);
       ctx.restore();
 
-      drawPhotoWithCrop(ctx, img, photoX, photoY, photoW, photoH, settings.photoCrop, accent, title);
+      drawPhotoWithCrop(ctx, img, photoX, photoY, photoW, photoH, settings.photoCrop, accent, title, settings);
 
       const textX = 1140;
       const textW = W - textX - 88;
@@ -343,17 +398,24 @@ export async function render(
 
       ctx.fillStyle = tone.muted;
       ctx.font = `italic 26px ${fonts.body}`;
-      wrapTextLines(ctx, p.theme.caption, textW, 3).forEach((l, i) =>
+      wrapTextLines(ctx, captionText, textW, 3).forEach((l, i) =>
         ctx.fillText(l, textX, afterTitleY + 178 + i * 36)
       );
 
       drawExplorePuneMark(ctx, textX, H - 82, tone.ink, accent);
     } else {
-      // Portrait (1080x1350) & Square (1080x1080) Postcard Layout
-      const pad = 74;
+      // Portrait (4:5), Story (9:16), Square (1:1), Poster (1600x2400)
+      const pad = size === 'poster' ? 96 : 74;
       const photoW = W - pad * 2;
-      const photoH = size === 'portrait' ? 760 : 540;
-      const photoY = 92;
+      const photoH =
+        size === 'story'
+          ? 1140
+          : size === 'poster'
+            ? 1420
+            : size === 'portrait'
+              ? 760
+              : 540;
+      const photoY = settings.textPosition === 'top' ? H - photoH - 120 : 92;
 
       ctx.save();
       ctx.translate(W / 2, photoY + photoH / 2);
@@ -364,27 +426,41 @@ export async function render(
       ctx.fillRect(-photoW / 2 - 18, -photoH / 2 - 18, photoW + 36, photoH + 54);
       ctx.restore();
 
-      drawPhotoWithCrop(ctx, img, pad, photoY, photoW, photoH, settings.photoCrop, accent, title);
+      drawPhotoWithCrop(ctx, img, pad, photoY, photoW, photoH, settings.photoCrop, accent, title, settings);
 
-      const metaY = photoY + photoH + 68;
-      ctx.fillStyle = accent;
+      const textPos = settings.textPosition || 'bottom';
+      const metaY = textPos === 'top' ? 92 : textPos === 'overlay' ? photoY + photoH - 180 : photoY + photoH + 68;
+      if (textPos === 'overlay') {
+        ctx.save();
+        const g = ctx.createLinearGradient(0, photoY + photoH - 280, 0, photoY + photoH);
+        g.addColorStop(0, 'rgba(0,0,0,0)');
+        g.addColorStop(1, 'rgba(0,0,0,0.82)');
+        ctx.fillStyle = g;
+        drawRoundedRect(ctx, pad, photoY, photoW, photoH, 18);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      ctx.fillStyle = textPos === 'overlay' ? '#FDE68A' : accent;
       ctx.font = `700 22px ${fonts.body}`;
-      ctx.fillText(`${p.theme.category.toUpperCase()}  •  ${dateText}`, pad, metaY);
+      ctx.fillText(`${p.theme.category.toUpperCase()}  •  ${dateText}`, pad + (textPos === 'overlay' ? 28 : 0), metaY);
 
-      ctx.fillStyle = tone.ink;
-      ctx.font = `800 ${size === 'portrait' ? 56 : 48}px ${fonts.display}`;
-      const titleLines = wrapTextLines(ctx, title, photoW, 2);
-      titleLines.forEach((l, i) => ctx.fillText(l, pad, metaY + 62 + i * 62));
+      ctx.fillStyle = textPos === 'overlay' ? '#FFFFFF' : tone.ink;
+      ctx.font = `800 ${size === 'poster' ? 68 : size === 'portrait' || size === 'story' ? 56 : 48}px ${fonts.display}`;
+      const titleLines = wrapTextLines(ctx, title, photoW - (textPos === 'overlay' ? 56 : 0), 2);
+      titleLines.forEach((l, i) => ctx.fillText(l, pad + (textPos === 'overlay' ? 28 : 0), metaY + 62 + i * 62));
 
       const afterY = metaY + 62 + titleLines.length * 62 + 14;
-      ctx.fillStyle = tone.muted;
+      ctx.fillStyle = textPos === 'overlay' ? '#E2E8F0' : tone.muted;
       ctx.font = `600 24px ${fonts.body}`;
-      wrapTextLines(ctx, `📍 ${p.locationText}`, photoW, 1).forEach((l) => ctx.fillText(l, pad, afterY));
+      wrapTextLines(ctx, `📍 ${p.locationText}`, photoW - (textPos === 'overlay' ? 56 : 0), 1).forEach((l) =>
+        ctx.fillText(l, pad + (textPos === 'overlay' ? 28 : 0), afterY)
+      );
 
-      if (size === 'portrait') {
+      if (size === 'portrait' || size === 'story' || size === 'poster') {
         ctx.font = `italic 24px ${fonts.body}`;
-        wrapTextLines(ctx, p.theme.caption, photoW, 2).forEach((l, i) =>
-          ctx.fillText(l, pad, afterY + 48 + i * 34)
+        wrapTextLines(ctx, captionText, photoW - (textPos === 'overlay' ? 56 : 0), 2).forEach((l, i) =>
+          ctx.fillText(l, pad + (textPos === 'overlay' ? 28 : 0), afterY + 48 + i * 34)
         );
       }
 
@@ -404,7 +480,7 @@ export async function render(
     ctx.font = `800 ${size === 'landscape' ? 56 : 46}px ${fonts.display}`;
     wrapTextLines(ctx, title, W - pad * 2, 1).forEach((l) => ctx.fillText(l, pad, 162));
 
-    const maxVisible = size === 'landscape' ? 4 : size === 'portrait' ? 4 : 3;
+    const maxVisible = size === 'landscape' ? 4 : size === 'portrait' || size === 'story' || size === 'poster' ? 4 : 3;
     const shown = d.stops.slice(0, maxVisible);
     const overflowCount = Math.max(0, d.stops.length - shown.length);
 
@@ -458,12 +534,14 @@ export async function render(
           cellH,
           { x: 0, y: 0, zoom: 1 },
           accent,
-          shown[i].name
+          shown[i].name,
+          settings
         );
       }
     } else {
-      // Portrait & Square: top 2-photo strip + numbered route below
-      const photoRowH = size === 'portrait' ? 380 : 280;
+      // Portrait, Story, Poster & Square: top 2-photo strip + numbered route below
+      const photoRowH =
+        size === 'portrait' ? 380 : size === 'story' ? 520 : size === 'poster' ? 680 : 280;
       const halfW = (W - pad * 2 - 20) / 2;
       for (let i = 0; i < Math.min(2, shown.length); i++) {
         const img = await loadCanvasImage(shown[i].photoUrl);
@@ -476,12 +554,14 @@ export async function render(
           photoRowH,
           { x: 0, y: 0, zoom: 1 },
           accent,
-          shown[i].name
+          shown[i].name,
+          settings
         );
       }
 
       const startY = 204 + photoRowH + 36;
-      const rowH = size === 'portrait' ? 124 : 96;
+      const rowH =
+        size === 'portrait' ? 124 : size === 'story' ? 175 : size === 'poster' ? 210 : 96;
       shown.forEach((stop, i) => {
         const ry = startY + i * rowH;
         ctx.fillStyle = tone.card;
@@ -524,7 +604,8 @@ export async function render(
     const seed = settings.collageSeed || 0;
     const cols = photos.length <= 1 ? 1 : photos.length === 2 ? 2 : size === 'landscape' ? 4 : 2;
     const boxW = (W - pad * 2 - (cols - 1) * 24) / cols;
-    const boxH = size === 'portrait' ? 350 : size === 'square' ? 270 : 440;
+    const boxH =
+      size === 'portrait' ? 350 : size === 'story' ? 480 : size === 'poster' ? 620 : size === 'square' ? 270 : 440;
 
     for (let i = 0; i < photos.length; i++) {
       const col = i % cols;
@@ -539,7 +620,7 @@ export async function render(
       ctx.fillStyle = tone.card;
       ctx.fillRect(-boxW / 2 - 10, -boxH / 2 - 10, boxW + 20, boxH + 20);
       ctx.restore();
-      drawPhotoWithCrop(ctx, img, px, py, boxW, boxH, { x: 0, y: 0, zoom: 1 }, accent, photos[i].placeName);
+      drawPhotoWithCrop(ctx, img, px, py, boxW, boxH, { x: 0, y: 0, zoom: 1 }, accent, photos[i].placeName, settings);
     }
 
     const listY = size === 'landscape' ? 720 : 210 + Math.ceil(Math.max(1, photos.length) / cols) * (boxH + 24) + 34;
@@ -570,9 +651,9 @@ export async function render(
     ctx.font = `800 ${size === 'landscape' ? 54 : 46}px ${fonts.display}`;
     wrapTextLines(ctx, title, W - pad * 2, 1).forEach((l) => ctx.fillText(l, pad, 152));
 
-    // All 12 months grid: 4x3 on landscape/square, 3x4 on portrait
-    const cols = size === 'portrait' ? 3 : 4;
-    const rows = size === 'portrait' ? 4 : 3;
+    // All 12 months grid: 4x3 on landscape/square, 3x4 on portrait/story/poster
+    const cols = size === 'portrait' || size === 'story' || size === 'poster' ? 3 : 4;
+    const rows = size === 'portrait' || size === 'story' || size === 'poster' ? 4 : 3;
     const gap = 18;
     const gridTop = 188;
     const gridBottom = H - 220;
@@ -612,7 +693,8 @@ export async function render(
           cellH - 82,
           { x: 0, y: 0, zoom: 1 },
           accent,
-          tile.representativePlaceName || tile.shortName
+          tile.representativePlaceName || tile.shortName,
+          settings
         );
         ctx.fillStyle = accent;
         ctx.font = `800 19px ${fonts.body}`;
