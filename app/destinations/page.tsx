@@ -154,6 +154,7 @@ export default async function DestinationsPage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(itemListSchema) }}
       />
+      {isFeatureEnabled('safetyCalendar') && <DestinationsSafetyBanner />}
       <HomeExplorer
         places={places}
         categories={cats}
@@ -164,7 +165,6 @@ export default async function DestinationsPage({
         totalCount={count}
         isDestinationsPage={true}
       />
-      {isFeatureEnabled('safetyCalendar') && <DestinationsSafetyBanner />}
       {!term && (
         <section
           aria-label="Complete Pune Destinations Directory"
