@@ -30,6 +30,8 @@ export interface MemoryPhotoRecord {
   storage_path: string;
   data_url: string; // compressed, EXIF-stripped JPEG/WebP
   source_credit?: string;
+  journey_id?: string | null;
+  caption?: string | null;
   crop: PhotoCrop;
   created_at: string;
 }

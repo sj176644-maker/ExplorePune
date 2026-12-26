@@ -59,6 +59,10 @@
     {
       "path": "/api/v1/cron/refresh-status",
       "schedule": "30 0 * * *"
+    },
+    {
+      "path": "/api/v1/cron/journey-recaps",
+      "schedule": "30 15 * * *"
     }
   ]
 }

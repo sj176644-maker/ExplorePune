@@ -47,6 +47,7 @@ import { downloadTravelMemoryPdf } from '@/lib/generateTravelMemoryPdf';
 
 import MyMemoriesView from '@/components/journey/MyMemoriesView';
 import MyTravelMemoriesSection from '@/components/journey/MyTravelMemoriesSection';
+import SmartJourneyTrackerPanel from '@/components/journey/SmartJourneyTrackerPanel';
 import CreateJourneyModal from '@/components/journey/CreateJourneyModal';
 import JourneyTimelineModal from '@/components/journey/JourneyTimelineModal';
 
@@ -712,6 +713,14 @@ export default function MyJourneyClient() {
                     </button>
                   ))}
                 </section>
+
+                {/* Smart Journey Tracking, Live Proximity & Automatic Email Recaps */}
+                <SmartJourneyTrackerPanel
+                  user={user}
+                  allPlaces={ALL_STRUCTURED_PLACES}
+                  isMr={isMr}
+                  onDataChanged={loadAllData}
+                />
 
                 {/* Active Planned Trip (if any) */}
                 {activeTrip && activeTrip.stops && activeTrip.stops.length > 0 && (

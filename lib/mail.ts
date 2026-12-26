@@ -870,3 +870,163 @@ export async function sendAuthVerificationCodeEmail(params: AuthVerificationCode
 
   return { success: false, mode: 'no_transporter', error: 'Email delivery service is not configured' };
 }
+
+export interface MemoryRecapEmailParams {
+  toEmail: string;
+  userName?: string;
+  periodType: 'daily' | 'monthly' | 'yearly';
+  periodKey: string;
+  subject: string;
+  headline: string;
+  summaryText: string;
+  places: string[];
+  photoCount: number;
+  journeyUrl: string;
+  imageBuffer?: Buffer | null;
+  isMonthlyChillMessage?: boolean;
+}
+
+/**
+ * Sends Daily / Monthly / Yearly Explore Pune memory recap email with an inline
+ * generated composite memory image (via CID attachment) or a calming Monthly
+ * encouragement message when zero places were visited that month.
+ */
+export async function sendMemoryRecapEmail(params: MemoryRecapEmailParams) {
+  const {
+    toEmail,
+    userName,
+    periodType,
+    periodKey,
+    subject,
+    headline,
+    summaryText,
+    places,
+    photoCount,
+    journeyUrl,
+    imageBuffer,
+    isMonthlyChillMessage,
+  } = params;
+
+  if (!toEmail || !toEmail.includes('@')) {
+    return { success: false, mode: 'invalid_email', error: 'Invalid recipient email address' };
+  }
+
+  const fromHeader = getExplorePuneFromHeader();
+  const safeName = escapeEmailHtml(userName || toEmail.split('@')[0]);
+  const safeHeadline = escapeEmailHtml(headline);
+  const safeSummary = escapeEmailHtml(summaryText);
+  const safePlaces = places.map((p) => escapeEmailHtml(p));
+
+  const placesHtml =
+    safePlaces.length > 0
+      ? `<div style="margin: 16px 0; padding: 14px 16px; background: #f8fafc; border-radius: 10px; border: 1px solid #e2e8f0;">
+           <div style="font-size: 11px; font-weight: 800; color: #047857; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px;">
+             Confirmed Destinations (${safePlaces.length})
+           </div>
+           <div style="font-size: 14px; color: #0f172a; font-weight: 600; line-height: 1.5;">
+             ${safePlaces.join(' &bull; ')}
+           </div>
+         </div>`
+      : '';
+
+  const imageHtml = imageBuffer
+    ? `<div style="margin: 20px 0; text-align: center;">
+         <img src="cid:explore-pune-memory" alt="${safeHeadline}" style="width: 100%; max-width: 540px; height: auto; border-radius: 12px; border: 1px solid #e2e8f0; display: block; margin: 0 auto;" />
+       </div>`
+    : '';
+
+  const chillBannerHtml = isMonthlyChillMessage
+    ? `<div style="margin: 20px 0; padding: 24px; background: linear-gradient(135deg, #ecfdf5 0%, #f0fdf4 100%); border: 1px solid #bbf7d0; border-radius: 12px; text-align: center;">
+         <div style="font-size: 18px; font-weight: 800; color: #065f46; margin-bottom: 8px;">
+           Start exploring Pune nature — do not overthink, just chill.
+         </div>
+         <div style="font-size: 14px; color: #047857; line-height: 1.5;">
+           Whenever you are ready for a peaceful walk at Vetal Tekdi, Pashan Lake, or Sinhagad, Explore Pune will be here to save your memories.
+         </div>
+       </div>`
+    : '';
+
+  const textContent = `${subject}\n\nHello ${userName || ''},\n\n${headline}\n${summaryText}\n${
+    places.length > 0 ? `\nDestinations: ${places.join(', ')}\nPhotos included: ${photoCount}\n` : ''
+  }\nView your full memory: ${journeyUrl}\n\nExplore Pune\nhttps://explorepune-guide.vercel.app`;
+
+  const htmlContent = `<!DOCTYPE html>
+<html>
+  <head><meta charset="utf-8"><title>${escapeEmailHtml(subject)}</title></head>
+  <body style="margin: 0; padding: 0; background: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; color: #1e293b;">
+    <table width="100%" cellpadding="0" cellspacing="0" style="padding: 28px 16px; background: #f8fafc;">
+      <tr>
+        <td align="center">
+          <table width="100%" cellpadding="0" cellspacing="0" style="max-width: 580px; background: #ffffff; border-radius: 16px; border: 1px solid #e2e8f0; overflow: hidden;">
+            <tr>
+              <td style="background: #0f172a; padding: 22px 24px; text-align: center;">
+                <div style="font-size: 22px; font-weight: 800; color: #ffffff;">Explore<span style="color: #ea580c;"> Pune</span></div>
+                <div style="font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.08em; margin-top: 4px;">
+                  ${escapeEmailHtml(periodType.toUpperCase())} MEMORY RECAP &bull; ${escapeEmailHtml(periodKey)}
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding: 28px 24px;">
+                <p style="margin: 0 0 10px; font-size: 14px; color: #475569;">Hello ${safeName},</p>
+                <h1 style="margin: 0 0 10px; font-size: 22px; color: #0f172a;">${safeHeadline}</h1>
+                <p style="margin: 0 0 16px; font-size: 15px; line-height: 1.6; color: #334155;">${safeSummary}</p>
+                ${chillBannerHtml}
+                ${imageHtml}
+                ${placesHtml}
+                <div style="text-align: center; margin-top: 22px;">
+                  <a href="${escapeEmailHtml(journeyUrl)}" style="display: inline-block; padding: 12px 24px; background: #c2410c; color: #ffffff; text-decoration: none; border-radius: 10px; font-weight: 700; font-size: 14px;">
+                    Open My Journey &amp; Download Memory
+                  </a>
+                </div>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`;
+
+  await saveToEmailOutbox(`memory_${periodType}`, toEmail, subject, textContent, {
+    periodKey,
+    placesCount: places.length,
+    photoCount,
+    hasImage: Boolean(imageBuffer),
+  });
+
+  if (process.env.NODE_ENV === 'test') {
+    return { success: true, mode: 'test_mock', messageId: `mock_${periodType}_${periodKey}` };
+  }
+
+  const transporter = getTransporter();
+  if (!transporter) {
+    return { success: false, mode: 'no_transporter', error: 'Email delivery service is not configured' };
+  }
+
+  try {
+    const attachments = imageBuffer
+      ? [
+          {
+            filename: `explore-pune-${periodType}-${periodKey}.jpg`,
+            content: imageBuffer,
+            contentType: 'image/jpeg',
+            cid: 'explore-pune-memory',
+          },
+        ]
+      : [];
+
+    const info = await transporter.sendMail({
+      from: fromHeader,
+      to: toEmail,
+      replyTo: DEFAULT_EXPLORE_EMAIL,
+      subject,
+      text: textContent,
+      html: htmlContent,
+      attachments,
+    });
+    return { success: true, mode: 'smtp', messageId: info.messageId };
+  } catch (err: any) {
+    return { success: false, mode: 'smtp_failed', error: err?.message || 'SMTP delivery failed' };
+  }
+}

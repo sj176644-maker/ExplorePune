@@ -53,7 +53,7 @@ service cloud.firestore {
     // Validates memory_photos document schema on create and update.
     function isValidMemoryPhoto(data) {
       return data.keys().hasAll(['id', 'user_id', 'destination_id', 'visit_date', 'storage_path', 'data_url', 'crop', 'created_at']) &&
-        data.keys().hasOnly(['id', 'user_id', 'destination_id', 'visit_date', 'storage_path', 'data_url', 'source_credit', 'crop', 'created_at']) &&
+        data.keys().hasOnly(['id', 'user_id', 'destination_id', 'visit_date', 'storage_path', 'data_url', 'source_credit', 'journey_id', 'caption', 'crop', 'created_at']) &&
         data.id is string && data.id.size() > 0 && data.id.size() <= 150 &&
         data.user_id is string && data.user_id.size() > 0 && data.user_id.size() <= 128 &&
         data.destination_id is string && data.destination_id.size() > 0 && data.destination_id.size() <= 120 &&
@@ -61,6 +61,8 @@ service cloud.firestore {
         data.storage_path is string && data.storage_path.size() <= 300 &&
         data.data_url is string && data.data_url.size() > 0 && data.data_url.size() <= 900000 &&
         (!('source_credit' in data) || data.source_credit == null || (data.source_credit is string && data.source_credit.size() <= 200)) &&
+        (!('journey_id' in data) || data.journey_id == null || (data.journey_id is string && data.journey_id.size() <= 150)) &&
+        (!('caption' in data) || data.caption == null || (data.caption is string && data.caption.size() <= 300)) &&
         isValidPhotoCrop(data.crop) &&
         data.created_at is string && data.created_at.size() > 0 && data.created_at.size() <= 40;
     }
@@ -304,6 +306,37 @@ service cloud.firestore {
       match /{document=**} {
         allow read, write: if false;
       }
+    }
+
+    // Smart Journey Tracking: owner-scoped journey sessions.
+    match /journey_sessions/{sessionId} {
+      allow get, list: if isAuthenticated() && (resource.data.user_id == request.auth.uid || isStaff());
+      allow create: if isAuthenticated() &&
+        request.resource.data.user_id == request.auth.uid &&
+        request.resource.data.keys().hasAll(['id', 'user_id', 'status', 'date_key_ist', 'start_time', 'updated_at']) &&
+        request.resource.data.status in ['active', 'completed'];
+      allow update: if isAuthenticated() &&
+        resource.data.user_id == request.auth.uid &&
+        isOwnerFieldUnchanged('user_id') &&
+        request.resource.data.status in ['active', 'completed'];
+      allow delete: if isAuthenticated() && (resource.data.user_id == request.auth.uid || isStaff());
+    }
+
+    // Smart Journey Tracking: owner-scoped email recap preferences.
+    match /journey_preferences/{userId} {
+      allow get, list: if isOwner(userId) || isStaff();
+      allow create, update: if isOwner(userId) &&
+        request.resource.data.user_id == request.auth.uid &&
+        request.resource.data.daily_email_enabled is bool &&
+        request.resource.data.monthly_email_enabled is bool &&
+        request.resource.data.yearly_email_enabled is bool;
+      allow delete: if isOwner(userId) || isStaff();
+    }
+
+    // Smart Journey Email Recap: delivery logs (server Admin SDK handles writes).
+    match /email_deliveries/{deliveryId} {
+      allow get, list: if isAuthenticated() && (resource.data.user_id == request.auth.uid || isStaff());
+      allow write: if isStaff();
     }
 
     // Default deny for any unmatched collections
