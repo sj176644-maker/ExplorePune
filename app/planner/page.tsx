@@ -309,6 +309,8 @@ export default function PlannerPage() {
 
   // PDF & Email State
   const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [pdfEdition, setPdfEdition] = useState<'travel' | 'memory'>('travel');
+  const [pdfTravelers, setPdfTravelers] = useState<number>(1);
   const [pdfSuccess, setPdfSuccess] = useState('');
   const [emailModalOpen, setEmailModalOpen] = useState(false);
   const [emailAddress, setEmailAddress] = useState('');
@@ -966,7 +968,7 @@ export default function PlannerPage() {
         bufferMinutes: (planToExport as any).bufferMinutes || 0,
         estimatedCost: planToExport.knownCost || 0,
         totalDistanceKm: calculatedTotalKm,
-        travelersCount: 1,
+        travelersCount: pdfTravelers,
         startDate: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }),
         preferences: preferences.length > 0 ? preferences : [mode, planToExport.themeEn || 'Heritage'].filter(Boolean),
         categories: interests.length > 0 ? interests : ['heritage', 'forts'],
@@ -997,7 +999,7 @@ export default function PlannerPage() {
           ticketInfo: isPdfMr ? s.transitDetails?.ticketInfoMr || s.transitDetails?.ticketInfoEn : s.transitDetails?.ticketInfoEn,
         })),
         warnings: (planToExport as any).warnings || [],
-      }, pdfLang, { imageMap });
+      }, pdfLang, { imageMap, edition: pdfEdition });
 
       setPdfSuccess(
         isPdfMr
@@ -1061,7 +1063,7 @@ export default function PlannerPage() {
         bufferMinutes: (planToExport as any).bufferMinutes || 0,
         estimatedCost: planToExport.knownCost || 0,
         totalDistanceKm: calculatedTotalKm,
-        travelersCount: 1,
+        travelersCount: pdfTravelers,
         startDate: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }),
         preferences: preferences.length > 0 ? preferences : [mode, planToExport.themeEn || 'Heritage'].filter(Boolean),
         categories: interests.length > 0 ? interests : ['heritage', 'forts'],
@@ -2628,6 +2630,81 @@ export default function PlannerPage() {
 
               {/* Free Itinerary Export & Sharing Toolbar with PDF Download */}
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', margin: '4px 0', alignItems: 'center' }}>
+                <div
+                  style={{
+                    display: 'inline-flex',
+                    borderRadius: 8,
+                    border: '1px solid var(--line, #cbd5e1)',
+                    overflow: 'hidden',
+                    background: 'var(--bg, #f8fafc)',
+                  }}
+                  role="group"
+                  aria-label={isMr ? 'PDF आवृत्ती निवडा' : 'Select PDF Edition'}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setPdfEdition('travel')}
+                    style={{
+                      padding: '7px 11px',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      border: 'none',
+                      cursor: 'pointer',
+                      background: pdfEdition === 'travel' ? '#0f172a' : 'transparent',
+                      color: pdfEdition === 'travel' ? '#ffffff' : 'var(--ink, #334155)',
+                    }}
+                  >
+                    {isMr ? 'प्रवास आवृत्ती' : 'Travel Edition'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPdfEdition('memory')}
+                    style={{
+                      padding: '7px 11px',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      border: 'none',
+                      cursor: 'pointer',
+                      background: pdfEdition === 'memory' ? '#0f172a' : 'transparent',
+                      color: pdfEdition === 'memory' ? '#ffffff' : 'var(--ink, #334155)',
+                    }}
+                  >
+                    {isMr ? 'आठवणी आवृत्ती' : 'Memory Edition'}
+                  </button>
+                </div>
+
+                <label
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    color: 'var(--ink, #334155)',
+                  }}
+                >
+                  <span>{isMr ? 'प्रवासी:' : 'Travelers:'}</span>
+                  <select
+                    value={pdfTravelers}
+                    onChange={(e) => setPdfTravelers(Math.max(1, Number(e.target.value) || 1))}
+                    style={{
+                      padding: '6px 8px',
+                      borderRadius: 8,
+                      border: '1px solid var(--line, #cbd5e1)',
+                      background: 'var(--card, #ffffff)',
+                      color: 'var(--ink, #0f172a)',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                    }}
+                  >
+                    {[1, 2, 3, 4, 5, 6, 8, 10].map((n) => (
+                      <option key={n} value={n}>
+                        {n}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
                 <button
                   type="button"
                   onClick={() => handleDownloadPdf('en')}

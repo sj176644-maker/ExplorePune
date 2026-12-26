@@ -105,4 +105,36 @@ describe('Magazine-Grade Bilingual Trip Planner PDF (English & Marathi)', () => 
     );
     expect(tenStops.getNumberOfPages()).toBe(9);
   });
+
+  it('supports Travel & Memory editions, clickable PDF hyperlinks, group budget, and Not available fallbacks', async () => {
+    const travelDoc = await generateCleanItineraryPdf(
+      {
+        ...SAMPLE_DATA,
+        travelersCount: 4,
+        stops: [
+          ...BASE_STOPS,
+          { index: 3, name: 'Unlisted Spot', visitMinutes: 30, travelMinutes: 10 },
+        ],
+      },
+      'en',
+      { edition: 'travel' }
+    );
+    const travelOut = travelDoc.output();
+    expect(travelOut).toContain('Not available');
+    expect(travelOut).toContain('4 Travelers');
+    expect(travelOut).toContain('Est. Group \\(4\\):');
+    expect(travelOut).toContain('https://www.google.com/maps/');
+    expect(travelOut).toContain('com.pmpml.aplapmpml');
+    expect(travelOut).toContain('https://explorepune-guide.vercel.app/places/shaniwar-wada');
+
+    const memoryDoc = await generateCleanItineraryPdf(
+      { ...SAMPLE_DATA, travelersCount: 2 },
+      'en',
+      { edition: 'memory' }
+    );
+    expect(memoryDoc.getNumberOfPages()).toBe(3);
+    const memoryOut = memoryDoc.output();
+    expect(memoryOut).toContain('Memory Edition');
+    expect(memoryOut).toContain('Memories & Personal Notes:');
+  });
 });

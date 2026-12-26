@@ -73,6 +73,7 @@ export interface ItineraryPdfData {
 
 export interface PdfGenerationOptions {
   imageMap?: Record<string, string>; // base64 data URLs keyed by image path / slug
+  edition?: 'travel' | 'memory';
 }
 
 /**
