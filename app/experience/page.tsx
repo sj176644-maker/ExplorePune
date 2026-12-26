@@ -15,6 +15,8 @@ import {
 import type { MapLayerState } from '@/components/experience/DistrictMapControls';
 import type { DistrictMapHandle } from '@/components/experience/LivePuneDistrictMap';
 import { openDirectionsModal } from '@/lib/navigationService';
+import { suggestPlaces } from '@/lib/placeSearchSuggest';
+import SearchSuggestionsDropdown from '@/components/SearchSuggestionsDropdown';
 import {
   Search,
   RotateCcw,
@@ -76,6 +78,9 @@ export default function ExperiencePage() {
   const [selectedPlace, setSelectedPlace] = useState<ExperiencePlace | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [searchActiveIdx, setSearchActiveIdx] = useState(-1);
+  const expSearchRef = useRef<HTMLDivElement | null>(null);
   const [hoverTaluka, setHoverTaluka] = useState<{ talukaId: string; x: number; y: number } | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
@@ -94,6 +99,21 @@ export default function ExperiencePage() {
     }, 220);
     return () => clearTimeout(timer);
   }, [searchQuery]);
+
+  useEffect(() => {
+    const onDocClick = (e: MouseEvent) => {
+      if (expSearchRef.current && !expSearchRef.current.contains(e.target as Node)) {
+        setIsSearchOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, []);
+
+  const expSearchSuggestions = useMemo(
+    () => (isSearchOpen && searchQuery.trim().length >= 1 ? suggestPlaces(allPlaces, searchQuery, 6) : []),
+    [isSearchOpen, searchQuery, allPlaces]
+  );
 
   // Compute place counts per taluka dynamically from the canonical dataset
   const talukaCounts = useMemo(() => {
@@ -178,14 +198,49 @@ export default function ExperiencePage() {
 
             {/* Search & Map Actions */}
             <div className="flex flex-wrap items-center gap-2">
-              <div className="relative">
+              <div ref={expSearchRef} className="relative">
                 <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-500" />
                 <input
                   type="search"
+                  autoComplete="off"
                   value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onFocus={() => setIsSearchOpen(true)}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setIsSearchOpen(true);
+                    setSearchActiveIdx(-1);
+                  }}
+                  onKeyDown={(e) => {
+                    if (!isSearchOpen || expSearchSuggestions.length === 0) return;
+                    if (e.key === 'ArrowDown') {
+                      e.preventDefault();
+                      setSearchActiveIdx((prev) => (prev + 1) % expSearchSuggestions.length);
+                    } else if (e.key === 'ArrowUp') {
+                      e.preventDefault();
+                      setSearchActiveIdx((prev) => (prev <= 0 ? expSearchSuggestions.length - 1 : prev - 1));
+                    } else if (e.key === 'Escape') {
+                      setIsSearchOpen(false);
+                    } else if (e.key === 'Enter' && searchActiveIdx >= 0 && expSearchSuggestions[searchActiveIdx]) {
+                      e.preventDefault();
+                      const chosen = expSearchSuggestions[searchActiveIdx] as ExperiencePlace;
+                      handlePlaceSelect(chosen);
+                      setSearchQuery(isMr ? chosen.name_mr || chosen.name : chosen.name);
+                      setIsSearchOpen(false);
+                    }
+                  }}
                   placeholder={isMr ? 'ठिकाण किंवा तालुका शोधा…' : 'Search places or talukas…'}
                   className="w-56 sm:w-64 rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 py-2 pl-9 pr-3 text-sm text-slate-900 dark:text-zinc-100 placeholder-slate-400 dark:placeholder-zinc-500 focus:border-emerald-600 dark:focus:border-emerald-500 focus:outline-none"
+                />
+                <SearchSuggestionsDropdown
+                  suggestions={expSearchSuggestions}
+                  activeIndex={searchActiveIdx}
+                  isMr={isMr}
+                  onSelect={(item) => {
+                    const chosen = item as ExperiencePlace;
+                    handlePlaceSelect(chosen);
+                    setSearchQuery(isMr ? chosen.name_mr || chosen.name : chosen.name);
+                  }}
+                  onClose={() => setIsSearchOpen(false)}
                 />
               </div>
 

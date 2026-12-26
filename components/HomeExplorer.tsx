@@ -5,7 +5,7 @@ import { useState, useEffect, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import Image from 'next/image';
-import { usePathname } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import {
   Compass,
   MapPin,
@@ -46,6 +46,8 @@ import { getSavedPlaces, toggleSavedPlace } from '@/lib/savedPlaces';
 import { getStoredUserLocation, UserSavedLocation, DEFAULT_PUNE_STATIC_LOCATION } from '@/lib/userLocation';
 import { useTravelPhotoTransition } from '@/components/TravelPhotoTransition';
 import { openDirectionsModal } from '@/lib/navigationService';
+import { suggestPlaces, SearchablePlaceItem } from '@/lib/placeSearchSuggest';
+import SearchSuggestionsDropdown from '@/components/SearchSuggestionsDropdown';
 
 // Defer non-critical modals and below-the-fold feedback until interaction/idle
 const LocationPickerModal = dynamic(() => import('@/components/LocationPickerModal'), { ssr: false });
@@ -195,11 +197,17 @@ export default function HomeExplorer({
 }: HomeExplorerProps) {
   const { isMr, t } = useLanguage();
   const pathname = usePathname();
+  const router = useRouter();
   const isDestinations = Boolean(
     isDestinationsPage || (typeof pathname === 'string' && pathname.startsWith('/destinations'))
   );
   const masterTotal = masterCount || totalCount;
   const [searchInput, setSearchInput] = useState(searchTerm);
+  const [suggestCatalog, setSuggestCatalog] = useState<SearchablePlaceItem[]>([]);
+  const [isSuggestOpen, setIsSuggestOpen] = useState(false);
+  const [suggestActiveIdx, setSuggestActiveIdx] = useState(-1);
+  const searchBoxRef = useRef<HTMLDivElement | null>(null);
+  const catalogFetchStartedRef = useRef(false);
   const [showAll, setShowAll] = useState(Boolean(isDestinations || currentCat || searchTerm || page > 1));
   const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [savedLoc, setSavedLoc] = useState<UserSavedLocation | null>(null);
@@ -259,6 +267,55 @@ export default function HomeExplorer({
 
     return () => observer.disconnect();
   }, []);
+
+  const ensureSuggestCatalog = () => {
+    if (catalogFetchStartedRef.current || suggestCatalog.length > 0) return;
+    catalogFetchStartedRef.current = true;
+    fetch('/api/v1/places')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((res) => {
+        if (Array.isArray(res?.data)) {
+          setSuggestCatalog(res.data);
+        }
+      })
+      .catch(() => {
+        catalogFetchStartedRef.current = false;
+      });
+  };
+
+  useEffect(() => {
+    const onDocClick = (e: MouseEvent) => {
+      if (searchBoxRef.current && !searchBoxRef.current.contains(e.target as Node)) {
+        setIsSuggestOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, []);
+
+  const searchSuggestions =
+    isSuggestOpen && searchInput.trim().length >= 1
+      ? suggestPlaces(suggestCatalog.length > 0 ? suggestCatalog : places, searchInput, 6)
+      : [];
+
+  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (!isSuggestOpen || searchSuggestions.length === 0) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setSuggestActiveIdx((prev) => (prev + 1) % searchSuggestions.length);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setSuggestActiveIdx((prev) => (prev <= 0 ? searchSuggestions.length - 1 : prev - 1));
+    } else if (e.key === 'Escape') {
+      setIsSuggestOpen(false);
+      setSuggestActiveIdx(-1);
+    } else if (e.key === 'Enter' && suggestActiveIdx >= 0 && searchSuggestions[suggestActiveIdx]) {
+      e.preventDefault();
+      const target = searchSuggestions[suggestActiveIdx];
+      setIsSuggestOpen(false);
+      router.push(`/places/${encodeURIComponent(target.slug)}`);
+    }
+  };
 
   const handleToggleSave = (p: any) => {
     const isCurrentlySaved = savedIds.includes(p.id);
@@ -479,30 +536,48 @@ export default function HomeExplorer({
           </div>
 
           {/* Quick Search on Destinations */}
-          <form
-            className="search"
-            action={currentCat ? `/destinations/${encodeURIComponent(currentCat)}` : '/destinations'}
-            role="search"
-            style={{ marginTop: 16, maxWidth: '580px' }}
-          >
-            <input
-              name="q"
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              placeholder={
-                isMr
-                  ? 'किल्ला, वाडा, मंदिर किंवा परिसराचे नाव शोधा...'
-                  : 'Search fort, wada, temple, museum, or neighborhood...'
-              }
-              aria-label="Search destinations"
+          <div ref={searchBoxRef} style={{ position: 'relative', marginTop: 16, maxWidth: '580px' }}>
+            <form
+              className="search"
+              action={currentCat ? `/destinations/${encodeURIComponent(currentCat)}` : '/destinations'}
+              role="search"
+            >
+              <input
+                name="q"
+                autoComplete="off"
+                value={searchInput}
+                onFocus={() => {
+                  ensureSuggestCatalog();
+                  setIsSuggestOpen(true);
+                }}
+                onChange={(e) => {
+                  ensureSuggestCatalog();
+                  setSearchInput(e.target.value);
+                  setIsSuggestOpen(true);
+                  setSuggestActiveIdx(-1);
+                }}
+                onKeyDown={handleSearchKeyDown}
+                placeholder={
+                  isMr
+                    ? 'किल्ला, वाडा, मंदिर किंवा परिसराचे नाव शोधा...'
+                    : 'Search fort, wada, temple, museum, or neighborhood...'
+                }
+                aria-label="Search destinations"
+              />
+              <button className="btn" type="submit">
+                <span className="btn-icon">
+                  <Search size={16} />
+                </span>
+                <span>{isMr ? 'शोधा' : 'Search'}</span>
+              </button>
+            </form>
+            <SearchSuggestionsDropdown
+              suggestions={searchSuggestions}
+              activeIndex={suggestActiveIdx}
+              isMr={isMr}
+              onClose={() => setIsSuggestOpen(false)}
             />
-            <button className="btn" type="submit">
-              <span className="btn-icon">
-                <Search size={16} />
-              </span>
-              <span>{isMr ? 'शोधा' : 'Search'}</span>
-            </button>
-          </form>
+          </div>
         </section>
       ) : (
         <>
@@ -558,22 +633,41 @@ export default function HomeExplorer({
               : `Curated guide to ${masterTotal} Pune tourist places, Maratha hill forts, Peshwa-era wadas, sacred sanctuaries, opening hours, ticket fees, and Pune Metro & PMPML bus schedules.`}
           </p>
 
-          <form className="search hero-anim-search" action="/" role="search">
-            <input
-              name="q"
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              placeholder={t('hero.searchPlaceholder')}
-              aria-label={t('hero.searchPlaceholder')}
+          <div ref={searchBoxRef} className="hero-anim-search" style={{ position: 'relative', maxWidth: '580px' }}>
+            <form className="search" action="/" role="search">
+              <input
+                name="q"
+                autoComplete="off"
+                value={searchInput}
+                onFocus={() => {
+                  ensureSuggestCatalog();
+                  setIsSuggestOpen(true);
+                }}
+                onChange={(e) => {
+                  ensureSuggestCatalog();
+                  setSearchInput(e.target.value);
+                  setIsSuggestOpen(true);
+                  setSuggestActiveIdx(-1);
+                }}
+                onKeyDown={handleSearchKeyDown}
+                placeholder={t('hero.searchPlaceholder')}
+                aria-label={t('hero.searchPlaceholder')}
+              />
+              {currentCat && <input type="hidden" name="cat" value={currentCat} />}
+              <button className="btn" type="submit">
+                <span className="btn-icon">
+                  <Search size={16} />
+                </span>
+                <span>{t('hero.searchBtn')}</span>
+              </button>
+            </form>
+            <SearchSuggestionsDropdown
+              suggestions={searchSuggestions}
+              activeIndex={suggestActiveIdx}
+              isMr={isMr}
+              onClose={() => setIsSuggestOpen(false)}
             />
-            {currentCat && <input type="hidden" name="cat" value={currentCat} />}
-            <button className="btn" type="submit">
-              <span className="btn-icon">
-                <Search size={16} />
-              </span>
-              <span>{t('hero.searchBtn')}</span>
-            </button>
-          </form>
+          </div>
 
           {/* Quick Search Chips */}
           <div
