@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import type { PublicPollView } from '@/lib/groupVoting';
-import { Vote, Copy, Check, Lock, Unlock, Sparkles } from 'lucide-react';
+import { Vote, Copy, Check, Lock, Unlock } from 'lucide-react';
 
 interface PlannerStopLike {
   placeId?: string;
@@ -299,7 +299,7 @@ export default function PlannerGroupVotingPanel({
                 cursor: 'pointer',
               }}
             >
-              <Sparkles size={14} />
+              <Check size={14} />
               <span>{isMarathi ? 'विजयी ठिकाणे आराखड्यात लागू करा' : 'Apply Winners to Itinerary'}</span>
             </button>
 

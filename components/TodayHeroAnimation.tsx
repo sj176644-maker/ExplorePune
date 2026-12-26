@@ -3,7 +3,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { DayJourney } from '@/lib/journeyStorage';
-import { Play, Sparkles, MapPin, Compass, Navigation } from 'lucide-react';
+import { Play, Calendar, MapPin, Compass, Navigation } from 'lucide-react';
 
 interface TodayHeroAnimationProps {
   journey: DayJourney | null;
@@ -139,8 +139,8 @@ export default function TodayHeroAnimation({
                 textTransform: 'uppercase',
               }}
             >
-              <Sparkles size={13} />
-              {isMr ? 'आजचा जिवंत प्रवास' : "TODAY'S LIVE STORY"}
+              <Calendar size={13} />
+              {isMr ? 'आजचे पुणे' : 'TODAY IN PUNE'}
             </span>
             <span style={{ fontSize: 13, color: '#a7f3d0' }}>
               {journey.dateLabelEn}

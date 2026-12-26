@@ -1101,13 +1101,13 @@ export default function LoginPage() {
               >
                 {isMr
                   ? 'पुण्याचा ऐतिहासिक वारसा आणि सह्याद्री ट्रेल्स अनुभवा'
-                  : 'Unlock the Complete Pune Heritage & Trail Experience'}
+                  : 'Save Places, Plan Trips & Track Your Pune Travels'}
               </h2>
 
               <p style={{ fontSize: 14.5, lineHeight: 1.6, color: '#cbd5e1', margin: '0 0 24px' }}>
                 {isMr
                   ? 'तुमचे आवडते किल्ले सेव्ह करा, वैयक्तिक प्रवास वेळापत्रक तयार करा आणि एक्सप्लोरर पदके मिळवा.'
-                  : 'Create one free explorer pass to sync saved landmarks, download custom day trips, and earn heritage milestones across 192 destinations.'}
+                  : 'Create a free account to save landmarks, build custom day itineraries, and track your visits across Pune district.'}
               </p>
 
               <ul className="auth-showcase-benefits">

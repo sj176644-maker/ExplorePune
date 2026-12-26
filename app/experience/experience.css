@@ -1,38 +1,17 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
 
 /* =========================================================================
-   Explore Pune - Immersive Interactive Experience v3 & GTA Open World
+   Explore Pune - District Map Styles
    ========================================================================= */
 
-/* Hide scrollbar for Chrome, Safari and Opera */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
 
-/* Hide scrollbar for IE, Edge and Firefox */
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
-}
-
-/* Custom delicate dark scrollbar */
-.custom-scrollbar::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
-}
-
-.custom-scrollbar::-webkit-scrollbar-track {
-  background: rgba(0, 0, 0, 0.25);
-  border-radius: 9999px;
-}
-
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(16, 185, 129, 0.25);
-  border-radius: 9999px;
-}
-
-.custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgba(16, 185, 129, 0.5);
 }
 
 /* Map Pin Pulse Animation */
@@ -62,108 +41,12 @@
 }
 
 .explore-category-pin-svg {
-  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.45));
+  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.35));
   transition: filter 0.2s ease, transform 0.2s ease;
 }
 
 .explore-place-marker:hover .explore-category-pin-svg {
-  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.65));
-}
-
-/* Floating HUD Hover Animation */
-@keyframes hud-float {
-  0%, 100% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(-3px);
-  }
-}
-
-.hud-float-anim {
-  animation: hud-float 4s ease-in-out infinite;
-}
-
-/* Laser Boundary Glow Animation */
-@keyframes laser-glow {
-  0%, 100% {
-    filter: drop-shadow(0 0 4px rgba(245, 158, 11, 0.6));
-  }
-  50% {
-    filter: drop-shadow(0 0 12px rgba(245, 158, 11, 0.95)) drop-shadow(0 0 20px rgba(16, 185, 129, 0.5));
-  }
-}
-
-.laser-glow-anim {
-  animation: laser-glow 2.5s ease-in-out infinite;
-}
-
-/* Shimmer Light Sweep on Cards */
-@keyframes card-shimmer {
-  0% {
-    background-position: -200% 0;
-  }
-  100% {
-    background-position: 200% 0;
-  }
-}
-
-.card-shimmer-hover:hover {
-  background: linear-gradient(
-    90deg,
-    rgba(255, 255, 255, 0.03) 0%,
-    rgba(16, 185, 129, 0.12) 50%,
-    rgba(255, 255, 255, 0.03) 100%
-  );
-  background-size: 200% 100%;
-  animation: card-shimmer 1.5s ease-in-out infinite;
-}
-
-/* Radar Sweep Effect for Telemetry & Minimap */
-@keyframes radar-sweep {
-  0% {
-    transform: rotate(0deg);
-  }
-  100% {
-    transform: rotate(360deg);
-  }
-}
-
-.radar-sweep-anim {
-  animation: radar-sweep 4s linear infinite;
-}
-
-/* GTA Waypoint Beacon Pulse */
-@keyframes waypoint-pulse {
-  0% {
-    transform: scale(0.9);
-    box-shadow: 0 0 0 0 rgba(6, 182, 212, 0.7);
-  }
-  70% {
-    transform: scale(1.15);
-    box-shadow: 0 0 0 16px rgba(6, 182, 212, 0);
-  }
-  100% {
-    transform: scale(0.9);
-    box-shadow: 0 0 0 0 rgba(6, 182, 212, 0);
-  }
-}
-
-.waypoint-pulse-anim {
-  animation: waypoint-pulse 1.8s ease-in-out infinite;
-}
-
-/* Minimap Radar Styling */
-.gta-minimap-frame {
-  position: relative;
-  box-shadow: 0 12px 40px -8px rgba(0, 0, 0, 0.8),
-              0 0 0 2px rgba(16, 185, 129, 0.4),
-              inset 0 0 24px rgba(0, 0, 0, 0.85);
-}
-
-.gta-compass-tape {
-  mask-image: linear-gradient(to right, transparent 0%, black 20%, black 80%, transparent 100%);
-  -webkit-mask-image: linear-gradient(to right, transparent 0%, black 20%, black 80%, transparent 100%);
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.5));
 }
 
 /* Ensure maplibre canvas covers entire container without distortion */
@@ -173,54 +56,13 @@
   outline: none;
 }
 
-/* Smooth MapLibre Popup Styling */
 .maplibregl-popup-content {
   background: transparent !important;
   padding: 0 !important;
   box-shadow: none !important;
-  border-radius: 1rem !important;
+  border-radius: 0.75rem !important;
 }
 
 .maplibregl-popup-tip {
-  border-top-color: rgba(9, 9, 11, 0.95) !important;
-}
-
-/* Time of Day Atmospheric Overlays */
-.tod-overlay-morning {
-  background: radial-gradient(circle at 75% 25%, rgba(254, 240, 138, 0.08) 0%, transparent 60%),
-              linear-gradient(180deg, rgba(251, 191, 36, 0.04) 0%, transparent 40%);
-  pointer-events: none;
-}
-
-.tod-overlay-day,
-.tod-overlay-afternoon {
-  background: radial-gradient(circle at 50% 10%, rgba(56, 189, 248, 0.06) 0%, transparent 50%);
-  pointer-events: none;
-}
-
-.tod-overlay-golden {
-  background: radial-gradient(circle at 80% 60%, rgba(249, 115, 22, 0.12) 0%, transparent 70%),
-              linear-gradient(180deg, rgba(217, 119, 6, 0.08) 0%, transparent 60%);
-  pointer-events: none;
-}
-
-.tod-overlay-sunset {
-  background: radial-gradient(circle at 85% 70%, rgba(244, 63, 94, 0.15) 0%, transparent 70%),
-              linear-gradient(180deg, rgba(147, 51, 234, 0.1) 0%, transparent 60%);
-  pointer-events: none;
-}
-
-.tod-overlay-night {
-  background: radial-gradient(circle at 50% 50%, rgba(2, 132, 199, 0.05) 0%, rgba(0, 0, 0, 0.35) 100%);
-  pointer-events: none;
-}
-
-/* Subtle Game HUD Scanlines Effect */
-.gta-hud-scanlines {
-  background: linear-gradient(
-    rgba(18, 16, 16, 0) 50%, 
-    rgba(0, 0, 0, 0.25) 50%
-  );
-  background-size: 100% 4px;
-  pointer-events: none;
+  border-top-color: rgba(15, 23, 42, 0.95) !important;
 }
