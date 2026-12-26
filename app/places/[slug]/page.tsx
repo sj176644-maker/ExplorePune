@@ -7,7 +7,7 @@ import { getCachedPlacesData } from '@/lib/serverPlaces';
 import { getDestinationLiveStatus } from '@/lib/liveStatusService';
 import { parseOpeningHoursRange } from '@/lib/operatingHours';
 
-export const revalidate = 3600;
+export const revalidate = 86400; // 24-hour ISR to minimize Vercel ISR writes across 200+ place pages
 
 export async function generateStaticParams() {
   const slugSet = new Set<string>();

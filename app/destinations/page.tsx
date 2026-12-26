@@ -5,7 +5,7 @@ import HomeExplorer from '@/components/HomeExplorer';
 
 const { totalPublished: DEST_TOTAL } = getPlaceCatalogStats();
 
-export const revalidate = 1800; // 30-minute ISR
+export const revalidate = 21600; // 6-hour ISR to minimize Vercel function invocations & ISR writes // 30-minute ISR
 const PAGE = 16;
 
 export const metadata: Metadata = {

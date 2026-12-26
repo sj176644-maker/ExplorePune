@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { ALL_STRUCTURED_PLACES } from '@/lib/chatKnowledgeEngine';
 
-export const dynamic = 'force-dynamic';
+export const dynamic = 'force-static';
+export const revalidate = 86400;
 
 export async function GET() {
   const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://explorepune-guide.vercel.app';

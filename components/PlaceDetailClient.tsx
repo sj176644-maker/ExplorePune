@@ -373,9 +373,9 @@ export default function PlaceDetailClient({
       ? new Date(verifiedAtMs).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
       : '';
     const isDayRolledOver = Boolean(liveStatus && verifiedIst !== todayIst);
-    const isOlderThan15Min = !liveStatus || isNaN(verifiedAtMs) || now.getTime() - verifiedAtMs > 15 * 60 * 1000;
+    const isOlderThan6Hours = !liveStatus || isNaN(verifiedAtMs) || now.getTime() - verifiedAtMs > 6 * 3600 * 1000;
 
-    if (!isDayRolledOver && !isOlderThan15Min) return;
+    if (!isDayRolledOver && !isOlderThan6Hours) return;
 
     let cancelled = false;
     const query = isDayRolledOver ? '?refresh=true' : '';

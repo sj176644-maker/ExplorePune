@@ -55,8 +55,14 @@ export async function GET(req: NextRequest) {
       date
     );
 
-    return NextResponse.json({ evaluation, forecast });
+    return NextResponse.json(
+      { evaluation, forecast },
+      { headers: { 'Cache-Control': 'public, s-maxage=1800, stale-while-revalidate=3600' } }
+    );
   }
 
-  return NextResponse.json({ forecast, advisories });
+  return NextResponse.json(
+    { forecast, advisories },
+    { headers: { 'Cache-Control': 'public, s-maxage=1800, stale-while-revalidate=3600' } }
+  );
 }

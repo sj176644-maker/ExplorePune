@@ -5,7 +5,7 @@ import { getCachedPlacesData } from '@/lib/serverPlaces';
 import { fetchPuneOpenMeteoForecast, getReviewedAdvisories } from '@/lib/safetyCalendar';
 import SafetyCalendarClient from '@/components/SafetyCalendarClient';
 
-export const revalidate = 1800;
+export const revalidate = 3600;
 
 export default async function SafetyCalendarPage() {
   if (!isFeatureEnabled('safetyCalendar')) {

@@ -4,7 +4,7 @@ import { getCachedPlacesData } from '@/lib/serverPlaces';
 import { Compass, Clock, Train, Mountain, Utensils, Calendar, ArrowRight } from 'lucide-react';
 import PuneTripFinderWidget, { type FinderPlaceItem } from '@/components/PuneTripFinderWidget';
 
-export const revalidate = 3600;
+export const revalidate = 86400;
 
 export const metadata: Metadata = {
   title: 'Pune Tourism Guide 2026 — 192 Best Places to Visit, Forts, Temples & Itineraries',

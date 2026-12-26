@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Film, Compass, Train, ArrowRight } from 'lucide-react';
 
-export const revalidate = 3600;
+export const revalidate = 86400;
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://explorepune-guide.vercel.app';
 

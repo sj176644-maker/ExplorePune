@@ -81,7 +81,7 @@ export default function GroupVoteClient({ token }: GroupVoteClientProps) {
       if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
         fetchPoll();
       }
-    }, 5000);
+    }, 15000);
     return () => clearInterval(timer);
   }, [poll?.isAcceptingVotes, fetchPoll]);
 

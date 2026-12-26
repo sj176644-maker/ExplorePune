@@ -59,7 +59,7 @@ export default function PlannerGroupVotingPanel({
       if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
         refreshPoll(creds.token);
       }
-    }, 5000);
+    }, 15000);
     return () => clearInterval(timer);
   }, [creds?.token, poll?.isAcceptingVotes, refreshPoll]);
 

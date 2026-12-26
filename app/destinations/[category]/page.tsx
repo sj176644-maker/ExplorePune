@@ -3,7 +3,7 @@ import { notFound, permanentRedirect } from 'next/navigation';
 import { getCachedPlacesData, projectPlaceCardSummary } from '@/lib/serverPlaces';
 import HomeExplorer from '@/components/HomeExplorer';
 
-export const revalidate = 1800; // 30-minute ISR
+export const revalidate = 21600; // 6-hour ISR to minimize Vercel function invocations & ISR writes
 const PAGE = 16;
 
 interface CategoryMeta {
