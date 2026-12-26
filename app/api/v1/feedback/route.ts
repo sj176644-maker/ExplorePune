@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { db } from '@/lib/firebase';
-import { adminDb } from '@/lib/firebaseAdmin';
+import { getAdminDb, hasAdminCredentials } from '@/lib/firebaseAdmin';
 import { collection, addDoc } from 'firebase/firestore';
 import { isLimited } from '@/lib/rateLimit';
 import { sendFeedbackConfirmationEmail, sendFeedbackAdminNotificationEmail } from '@/lib/mail';
@@ -65,7 +65,8 @@ export async function POST(req: NextRequest) {
     };
 
     try {
-      if (adminDb) {
+      if (hasAdminCredentials()) {
+        const adminDb = await getAdminDb();
         const docRef = await adminDb.collection('feedbacks').add(feedbackPayload);
         feedbackId = docRef.id;
       } else {
@@ -123,7 +124,8 @@ export async function POST(req: NextRequest) {
         created_at: new Date().toISOString(),
       };
 
-      if (adminDb) {
+      if (hasAdminCredentials()) {
+        const adminDb = await getAdminDb();
         await Promise.allSettled([
           adminDb.collection('mail').add(userMailPayload),
           adminDb.collection('mail').add(adminMailPayload),

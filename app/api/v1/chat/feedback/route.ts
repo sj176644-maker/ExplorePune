@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { adminDb } from '@/lib/firebaseAdmin';
+import { getAdminDb } from '@/lib/firebaseAdmin';
 import { isLimited } from '@/lib/rateLimit';
 import { scrubSensitiveOutput } from '@/lib/chatbot/language';
 
@@ -67,6 +67,7 @@ export async function POST(req: NextRequest) {
 
   if (hasAdminCredentials()) {
     try {
+      const adminDb = await getAdminDb();
       const ref = await adminDb.collection('chat_feedback').add(evalEntry);
       persisted = true;
       docId = ref.id;

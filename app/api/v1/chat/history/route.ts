@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { adminAuth, adminDb } from '@/lib/firebaseAdmin';
+import { getAdminAuth, getAdminDb, hasAdminCredentials } from '@/lib/firebaseAdmin';
 import { isLimited } from '@/lib/rateLimit';
 
 export const dynamic = 'force-dynamic';
@@ -26,16 +26,11 @@ const PatchSessionSchema = z.object({
   rollingSummary: z.string().max(1500).optional(),
 });
 
-function hasAdminCredentials(): boolean {
-  return Boolean(
-    process.env.FIREBASE_SERVICE_ACCOUNT_KEY || process.env.GOOGLE_APPLICATION_CREDENTIALS
-  );
-}
-
 async function resolveUid(req: NextRequest): Promise<string | null> {
   const token = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '').trim();
   if (!token) return null;
   try {
+    const adminAuth = await getAdminAuth();
     const decoded = await adminAuth.verifyIdToken(token);
     return decoded.uid;
   } catch {
@@ -64,6 +59,7 @@ export async function GET(req: NextRequest) {
   }
 
   try {
+    const adminDb = await getAdminDb();
     const sessionId = req.nextUrl.searchParams.get('sessionId');
     const col = adminDb.collection('users').doc(uid).collection('chat_sessions');
 
@@ -120,6 +116,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    const adminDb = await getAdminDb();
     const now = new Date().toISOString();
     const col = adminDb.collection('users').doc(uid).collection('chat_sessions');
     const sessionId = parsed.data.sessionId || col.doc().id;
@@ -173,6 +170,7 @@ export async function PATCH(req: NextRequest) {
   }
 
   try {
+    const adminDb = await getAdminDb();
     const { sessionId, ...updates } = parsed.data;
     const ref = adminDb.collection('users').doc(uid).collection('chat_sessions').doc(sessionId);
     await ref.set(
@@ -220,6 +218,7 @@ export async function DELETE(req: NextRequest) {
   }
 
   try {
+    const adminDb = await getAdminDb();
     await adminDb.collection('users').doc(uid).collection('chat_sessions').doc(sessionId).delete();
     return NextResponse.json({ ok: true, mode: 'firestore', sessionId });
   } catch {

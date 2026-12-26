@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { adminAuth, adminDb } from '@/lib/firebaseAdmin';
+import { getAdminAuth, getAdminDb } from '@/lib/firebaseAdmin';
 import { isLimited } from '@/lib/rateLimit';
 import { logSecurityEvent } from '@/lib/securityLogger';
 
@@ -20,6 +20,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    const [adminAuth, adminDb] = await Promise.all([getAdminAuth(), getAdminDb()]);
     const decoded = await adminAuth.verifyIdToken(token);
     const uid = decoded.uid;
 
