@@ -1,11 +1,13 @@
 import type { MetadataRoute } from 'next';
+import { getPlaceCatalogStats } from '@/lib/serverPlaces';
 
 export default function manifest(): MetadataRoute.Manifest {
+  const { totalPublished } = getPlaceCatalogStats();
   return {
     name: 'Explore Pune | Historic Forts, Wadas & Trip Planner',
     short_name: 'Explore Pune',
     description:
-      'Explore 192 historic Pune destinations, Sahyadri forts, Peshwa wadas, ancient temples, and transit schedules with AI trip planning.',
+      `Explore ${totalPublished} Pune destinations, Sahyadri forts, Peshwa wadas, ancient temples, and transit schedules with trip planning.`,
     start_url: '/',
     display: 'standalone',
     background_color: '#ffffff',

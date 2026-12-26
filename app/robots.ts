@@ -16,6 +16,8 @@ export default function robots(): MetadataRoute.Robots {
     '/places/',
     '/planner',
     '/planner/',
+    '/calendar',
+    '/calendar/',
     '/pmpml',
     '/pmpml/',
     '/dem/',
@@ -47,6 +49,7 @@ export default function robots(): MetadataRoute.Robots {
     '/apple-icon.png',
     '/icon.png',
     '/manifest.webmanifest',
+    '/site.webmanifest',
     '/feed.xml',
     '/rss.xml',
     '/llms.txt',
@@ -71,6 +74,7 @@ export default function robots(): MetadataRoute.Robots {
     '/journey/',
     '/blogs/new',
     '/blogs/new/',
+    '/planner/vote/',
   ];
 
   return {

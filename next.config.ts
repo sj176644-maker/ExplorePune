@@ -141,6 +141,14 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  async rewrites() {
+    return [
+      {
+        source: "/site.webmanifest",
+        destination: "/manifest.webmanifest",
+      },
+    ];
+  },
   async headers() {
     return [
       {

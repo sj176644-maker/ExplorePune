@@ -11,10 +11,11 @@ Explore Pune is an authoritative, verified digital travel journal, itinerary pla
 - **Robots Policy**: https://explorepune-guide.vercel.app/robots.txt
 
 ## Primary Public Exploration Routes
-- [Explore Pune Home](https://explorepune-guide.vercel.app/): Main heritage explorer directory with real-time category filtering, search, and 192 field-verified destinations.
+- [Explore Pune Home](https://explorepune-guide.vercel.app/): Main heritage explorer directory with real-time category filtering, search, and 193 cataloged destinations.
 - [Pune Tourism Complete Guide](https://explorepune-guide.vercel.app/pune-tourism): High-intent pillar guide to Pune tourism, top places to visit, 1–3 day itineraries, seasonal calendar, and Metro/PMPML transit.
-- [3D Open-World Experience](https://explorepune-guide.vercel.app/experience): Interactive 3D Copernicus DEM geographical atlas covering all 15 talukas/regions and 192 verified destinations with real-time IST lighting, road networks, and heritage tours.
-- [Destinations Field Guide](https://explorepune-guide.vercel.app/destinations): Complete verified catalog of 192 Pune heritage spots.
+- [3D Open-World Experience](https://explorepune-guide.vercel.app/experience): Interactive 3D Copernicus DEM geographical atlas covering Pune district's 14 talukas and 193 cataloged destinations.
+- [Destinations Field Guide](https://explorepune-guide.vercel.app/destinations): Complete catalog of 193 Pune heritage spots.
+- [Monsoon & Ghat Safety Calendar](https://explorepune-guide.vercel.app/calendar): Reviewed safety advisories, Open-Meteo rainfall forecasts, and verified weekend spots.
 - [Historic Forts Guide](https://explorepune-guide.vercel.app/destinations/forts): Sahyadri mountain strongholds, trekking routes, and Maratha military architecture.
 - [Peshwa Wadas Guide](https://explorepune-guide.vercel.app/destinations/heritage): 18th-century Maratha wadas, wooden facades, and civic monuments.
 - [Sacred Temples Guide](https://explorepune-guide.vercel.app/destinations/temples): Ancient Hemadpanthi, rock-cut, and sacred shrines.
