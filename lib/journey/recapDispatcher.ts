@@ -284,8 +284,9 @@ export async function processUserRecapPeriod(
 
 /**
  * Scheduled batch runner invoked by Vercel Cron (daily at 21:00 IST / 15:30 UTC).
- * Evaluates opted-in users (`journey_preferences`) for daily, monthly (on day 1),
- * and yearly (on Jan 1) recaps.
+ * Sends daily recaps (opt-in), monthly recaps on the last day of each month
+ * (before month-end, enabled by default), and yearly recaps on Dec 31
+ * (before year-end, enabled by default).
  */
 export async function runScheduledJourneyRecaps(now: Date = new Date()): Promise<{
   checkedUsers: number;
@@ -307,16 +308,21 @@ export async function runScheduledJourneyRecaps(now: Date = new Date()): Promise
   const month = Number(monthStr);
   const day = Number(dayStr);
 
-  const prevMonthDate = new Date(Date.UTC(year, month - 2, 15));
-  const prevMonthKey = `${prevMonthDate.getUTCFullYear()}-${String(prevMonthDate.getUTCMonth() + 1).padStart(2, '0')}`;
-  const prevYearKey = String(year - 1);
+  const lastDayOfMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const isBeforeMonthEnd = day === lastDayOfMonth;
+  const isBeforeYearEnd = month === 12 && day === 31;
+  const currentMonthKey = `${yearStr}-${monthStr}`;
+  const currentYearKey = yearStr;
 
   const results: RecapDispatchResult[] = [];
 
   for (const docSnap of prefsSnap.docs) {
     const prefs = docSnap.data() as JourneyNotificationPreferences;
     if (!prefs.user_email) continue;
-    if (!prefs.daily_email_enabled && !prefs.monthly_email_enabled && !prefs.yearly_email_enabled) {
+    const dailyEnabled = Boolean(prefs.daily_email_enabled);
+    const monthlyEnabled = prefs.monthly_email_enabled ?? true;
+    const yearlyEnabled = prefs.yearly_email_enabled ?? true;
+    if (!dailyEnabled && !monthlyEnabled && !yearlyEnabled) {
       continue;
     }
 
@@ -349,7 +355,7 @@ export async function runScheduledJourneyRecaps(now: Date = new Date()): Promise
       return slugs;
     };
 
-    if (prefs.daily_email_enabled) {
+    if (dailyEnabled) {
       const res = await processUserRecapPeriod(
         {
           userId,
@@ -366,7 +372,7 @@ export async function runScheduledJourneyRecaps(now: Date = new Date()): Promise
       results.push(res);
     }
 
-    if (prefs.monthly_email_enabled && day === 1) {
+    if (monthlyEnabled && isBeforeMonthEnd) {
       const res = await processUserRecapPeriod(
         {
           userId,
@@ -374,16 +380,16 @@ export async function runScheduledJourneyRecaps(now: Date = new Date()): Promise
           userName: prefs.user_name,
           sessions,
           photos,
-          visitSlugsForPeriod: getVisitSlugsFor(prevMonthKey, false),
-          existingDelivery: deliveries.get(`${userId}:monthly:${prevMonthKey}`),
+          visitSlugsForPeriod: getVisitSlugsFor(currentMonthKey, false),
+          existingDelivery: deliveries.get(`${userId}:monthly:${currentMonthKey}`),
         },
         'monthly',
-        prevMonthKey
+        currentMonthKey
       );
       results.push(res);
     }
 
-    if (prefs.yearly_email_enabled && month === 1 && day === 1) {
+    if (yearlyEnabled && isBeforeYearEnd) {
       const res = await processUserRecapPeriod(
         {
           userId,
@@ -391,11 +397,11 @@ export async function runScheduledJourneyRecaps(now: Date = new Date()): Promise
           userName: prefs.user_name,
           sessions,
           photos,
-          visitSlugsForPeriod: getVisitSlugsFor(prevYearKey, false),
-          existingDelivery: deliveries.get(`${userId}:yearly:${prevYearKey}`),
+          visitSlugsForPeriod: getVisitSlugsFor(currentYearKey, false),
+          existingDelivery: deliveries.get(`${userId}:yearly:${currentYearKey}`),
         },
         'yearly',
-        prevYearKey
+        currentYearKey
       );
       results.push(res);
     }

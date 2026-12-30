@@ -413,7 +413,7 @@ export function getFeatureShowcases(): FeatureShowcase[] {
   return [
     {
       id: 'catalog-106',
-      badgeEn: '220 VERIFIED DESTINATIONS',
+      badgeEn: '193 PUNE DESTINATIONS',
       badgeMr: '१९२ पडताळलेली ठिकाणे',
       titleEn: '192 Verified Places With Live Status',
       titleMr: '१९२ पडताळलेली ठिकाणे आणि वेळेची माहिती',

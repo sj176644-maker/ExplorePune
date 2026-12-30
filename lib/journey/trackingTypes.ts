@@ -43,8 +43,8 @@ export interface JourneyNotificationPreferences {
   user_email?: string;
   user_name?: string;
   daily_email_enabled: boolean; // Default: false
-  monthly_email_enabled: boolean; // Default: false
-  yearly_email_enabled: boolean; // Default: false
+  monthly_email_enabled: boolean; // Default: true (sent before month-end)
+  yearly_email_enabled: boolean; // Default: true (sent before year-end)
   preferred_hour_ist: number; // 0..23, default 21 (9:00 PM)
   timezone: string; // Default: 'Asia/Kolkata'
   inactivity_reminder_hours: number; // Default: 4

@@ -137,7 +137,7 @@ const enDictionary: ExperienceV2Dictionary = {
       ctaFly: 'Fly Over Pune',
       ctaBrowse: 'Explore Features',
       scrollHint: 'Scroll to explore the guide',
-      verifiedTag: '220 Places • 0 Guesswork',
+      verifiedTag: '193 Places • 0 Guesswork',
     },
     marquee: {
       liveUpdateBadge: 'VERIFIED TELEMETRY',

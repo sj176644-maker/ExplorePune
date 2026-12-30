@@ -23,17 +23,17 @@ import { sendMemoryRecapEmail } from '@/lib/mail';
 import type { MemoryPhotoRecord } from '@/lib/memories/types';
 
 describe('Explore Pune — Smart Journey Tracking, Memory Generation & Email System', () => {
-  it('1. Preferences default all email notifications to OFF until user enables them', async () => {
+  it('1. Preferences default monthly/yearly emails to ON and daily email to OFF', async () => {
     const prefs = defaultJourneyPreferences('user_new_1', 'user1@example.com', 'Aditi');
     expect(prefs.daily_email_enabled).toBe(false);
-    expect(prefs.monthly_email_enabled).toBe(false);
-    expect(prefs.yearly_email_enabled).toBe(false);
+    expect(prefs.monthly_email_enabled).toBe(true);
+    expect(prefs.yearly_email_enabled).toBe(true);
     expect(prefs.timezone).toBe('Asia/Kolkata');
 
     await saveJourneyPreferences({ ...prefs, daily_email_enabled: true });
     const loaded = await getJourneyPreferences('user_new_1');
     expect(loaded.daily_email_enabled).toBe(true);
-    expect(loaded.monthly_email_enabled).toBe(false);
+    expect(loaded.monthly_email_enabled).toBe(true);
   });
 
   it('2. Journey starts cleanly even without GPS (permission denied fallback), tracks visits, photos, distance & ends', async () => {

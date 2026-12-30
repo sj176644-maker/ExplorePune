@@ -884,7 +884,7 @@ export default function WebsiteGuideClient() {
                     <div style={{ background: 'var(--surface)', padding: 16, borderRadius: 12, border: '1px solid var(--line)' }}>
                       <div style={{ fontSize: 24, marginBottom: 6 }}>🛡️</div>
                       <strong style={{ fontSize: 14, color: 'var(--ink)' }}>
-                        {isMr ? '२२० अस्सल ठिकाणे' : '220 Master Places'}
+                        {isMr ? '१९३ अस्सल ठिकाणे' : '193 Master Places'}
                       </strong>
                       <p style={{ fontSize: 12.5, color: 'var(--muted)', margin: '4px 0 0' }}>
                         {isMr ? 'शून्य अनधिकृत नोंदी; त्रिस्तरीय पडताळणी व अधिकृत संदर्भ.' : '0 placeholder entries; Multi-tier verified archival provenance & physical coordinates.'}

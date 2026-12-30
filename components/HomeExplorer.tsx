@@ -483,7 +483,7 @@ export default function HomeExplorer({
                 <MapPin size={12} style={{ display: 'inline-block' }} />
                 <span>{isMr ? 'पुणे वारसा व पर्यटन सूची' : 'Pune Tourism & Heritage Catalog'}</span>
                 <span>·</span>
-                <span>{totalCount || 220}+ {isMr ? 'ठिकाणे' : 'Verified Places'}</span>
+                <span>{totalCount || 193} {isMr ? 'ठिकाणे' : 'Destinations'}</span>
               </div>
               <h1
                 style={{
