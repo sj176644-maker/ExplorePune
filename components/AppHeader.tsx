@@ -69,8 +69,8 @@ export default function AppHeader() {
             <span className="brand-title" style={{ fontWeight: 850, letterSpacing: '-0.025em', color: 'var(--ink)' }}>
               Explore<span style={{ color: 'var(--primary)' }}> Pune</span>
             </span>
-            <span className="brand-subtitle" style={{ fontWeight: 700, letterSpacing: '0.07em', color: 'var(--clay)', textTransform: 'uppercase' }}>
-              {isMr ? 'पुण्यनगरी • सह्याद्री' : 'Heritage & Trails'}
+            <span className="brand-subtitle" style={{ fontWeight: 500, letterSpacing: '0.01em', color: 'var(--muted)' }}>
+              {isMr ? 'पुणे व सह्याद्री मार्गदर्शक' : 'Heritage & trails'}
             </span>
           </div>
         </Link>

@@ -1,47 +1,47 @@
 :root {
-  /* Centralized Semantic Theme System - Light Mode */
-  --background: #f8fafc;
-  --foreground: #0f172a;
-  --surface: #ffffff;
-  --surface-secondary: #f1f5f9;
-  --surface-elevated: #ffffff;
-  --card: #ffffff;
-  --card-bg: #ffffff;
-  --card-foreground: #0f172a;
-  --card-hover: #ffffff;
-  --popover: #ffffff;
-  --popover-foreground: #0f172a;
+  /* Explore Pune — Editorial Heritage Design System (Light Mode) */
+  --background: #FAF8F4;
+  --foreground: #1C1917;
+  --surface: #FFFFFF;
+  --surface-secondary: #F2EFE9;
+  --surface-elevated: #FFFFFF;
+  --card: #FFFFFF;
+  --card-bg: #FFFFFF;
+  --card-foreground: #1C1917;
+  --card-hover: #FFFFFF;
+  --popover: #FFFFFF;
+  --popover-foreground: #1C1917;
 
-  --primary: #065f46;
-  --primary-foreground: #ffffff;
-  --primary-hover: #044e39;
-  --primary-light: #ecfdf5;
-  --primary-border: #a7f3d0;
+  --primary: #1F4E3D;
+  --primary-foreground: #FFFFFF;
+  --primary-hover: #163B2E;
+  --primary-light: #EEF5F1;
+  --primary-border: #BBD4C8;
 
-  --secondary: #f1f5f9;
-  --secondary-foreground: #334155;
+  --secondary: #F2EFE9;
+  --secondary-foreground: #44403C;
 
-  --muted: #64748b;
-  --muted-foreground: #64748b;
-  --muted-bg: #f1f5f9;
+  --muted: #6B655E;
+  --muted-foreground: #6B655E;
+  --muted-bg: #F2EFE9;
 
-  --accent: #d97706;
-  --accent-foreground: #ffffff;
-  --accent-hover: #b45309;
-  --accent-light: #fffbeb;
+  --accent: #9A3412;
+  --accent-foreground: #FFFFFF;
+  --accent-hover: #7C2D12;
+  --accent-light: #FDF3EE;
 
-  --clay: #c2410c;
-  --clay-light: #ffedd5;
+  --clay: #9A3412;
+  --clay-light: #FAEDE6;
 
-  --border: #e2e8f0;
-  --input: #ffffff;
-  --input-border: #cbd5e1;
-  --ring: rgba(6, 95, 70, 0.25);
+  --border: #E5E0D8;
+  --input: #FFFFFF;
+  --input-border: #D6CFC4;
+  --ring: rgba(31, 78, 61, 0.24);
 
-  --header-background: rgba(255, 255, 255, 0.94);
-  --header-foreground: #0f172a;
-  --navigation-background: rgba(0, 0, 0, 0.03);
-  --navigation-foreground: #334155;
+  --header-background: rgba(250, 248, 244, 0.96);
+  --header-foreground: #1C1917;
+  --navigation-background: rgba(28, 25, 23, 0.03);
+  --navigation-foreground: #44403C;
 
   --icon-color: currentColor;
   --icon-muted: #64748b;
@@ -85,14 +85,14 @@
   --deva: var(--font-deva), 'Yatra One', 'Noto Serif Devanagari', 'Rozha One', serif;
   --serif: var(--font-serif), 'Plus Jakarta Sans', system-ui, sans-serif;
   
-  --shadow-sm: 0 1px 2px 0 rgba(15, 23, 42, 0.04);
-  --shadow-md: 0 3px 10px -2px rgba(15, 23, 42, 0.06), 0 1px 3px -1px rgba(15, 23, 42, 0.03);
-  --shadow-lg: 0 8px 24px -4px rgba(15, 23, 42, 0.08), 0 2px 6px -1px rgba(15, 23, 42, 0.03);
-  --shadow-xl: 0 16px 36px -6px rgba(15, 23, 42, 0.1);
+  --shadow-sm: 0 1px 2px 0 rgba(28, 25, 23, 0.04);
+  --shadow-md: 0 3px 12px -2px rgba(28, 25, 23, 0.06), 0 1px 3px -1px rgba(28, 25, 23, 0.03);
+  --shadow-lg: 0 8px 24px -4px rgba(28, 25, 23, 0.08), 0 2px 6px -1px rgba(28, 25, 23, 0.03);
+  --shadow-xl: 0 16px 36px -6px rgba(28, 25, 23, 0.1);
   
-  --radius-sm: 8px;
-  --radius-md: 14px;
-  --radius-lg: 16px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
   --radius-full: 9999px;
 
   /* Centralized Professional Motion Tokens */
@@ -120,47 +120,47 @@ html.dark,
 :root.dark {
   color-scheme: dark;
 
-  /* Clean Black & Neutral Dark Palette */
-  --background: #09090b;
-  --foreground: #f4f4f5;
-  --surface: #111113;
-  --surface-secondary: #18181b;
-  --surface-elevated: #27272a;
-  --card: #111113;
-  --card-bg: #111113;
-  --card-foreground: #f4f4f5;
-  --card-hover: #18181b;
-  --popover: #18181b;
-  --popover-foreground: #f4f4f5;
+  /* Warm Obsidian Basalt Dark Palette */
+  --background: #121110;
+  --foreground: #F5F2EC;
+  --surface: #1B1917;
+  --surface-secondary: #24211E;
+  --surface-elevated: #2C2824;
+  --card: #1B1917;
+  --card-bg: #1B1917;
+  --card-foreground: #F5F2EC;
+  --card-hover: #24211E;
+  --popover: #24211E;
+  --popover-foreground: #F5F2EC;
 
-  --primary: #10B981;
-  --primary-foreground: #042f24;
-  --primary-hover: #059669;
-  --primary-light: rgba(16, 185, 129, 0.16);
-  --primary-border: rgba(16, 185, 129, 0.35);
+  --primary: #4E9A7A;
+  --primary-foreground: #0E1F18;
+  --primary-hover: #62B08F;
+  --primary-light: rgba(78, 154, 122, 0.16);
+  --primary-border: rgba(78, 154, 122, 0.32);
 
-  --secondary: #18212B;
-  --secondary-foreground: #CBD5E1;
+  --secondary: #24211E;
+  --secondary-foreground: #D6D1C7;
 
-  --muted: #94A3B8;
-  --muted-foreground: #94A3B8;
-  --muted-bg: #18212B;
+  --muted: #A39B8F;
+  --muted-foreground: #A39B8F;
+  --muted-bg: #24211E;
 
-  --accent: #F59E0B;
-  --accent-foreground: #0B0F14;
-  --accent-hover: #D97706;
-  --accent-light: rgba(245, 158, 11, 0.15);
+  --accent: #D97A4A;
+  --accent-foreground: #121110;
+  --accent-hover: #E59063;
+  --accent-light: rgba(217, 122, 74, 0.16);
 
-  --clay: #FB923C;
-  --clay-light: rgba(251, 146, 60, 0.16);
+  --clay: #D97A4A;
+  --clay-light: rgba(217, 122, 74, 0.16);
 
-  --border: #27272a;
-  --input: #111113;
-  --input-border: #27272a;
-  --ring: rgba(16, 185, 129, 0.35);
+  --border: #2F2B27;
+  --input: #1B1917;
+  --input-border: #38332E;
+  --ring: rgba(78, 154, 122, 0.35);
 
-  --header-background: rgba(9, 9, 11, 0.96);
-  --header-foreground: #f4f4f5;
+  --header-background: rgba(18, 17, 16, 0.96);
+  --header-foreground: #F5F2EC;
   --navigation-background: rgba(255, 255, 255, 0.05);
   --navigation-foreground: #CBD5E1;
 
@@ -207,11 +207,11 @@ html.dark,
 /* Dark Theme Specific Component Styles */
 html.dark .site-header,
 [data-theme="dark"] .site-header {
-  background: rgba(11, 15, 20, 0.96) !important;
+  background: rgba(18, 17, 16, 0.96) !important;
   border-bottom: 1px solid var(--border) !important;
-  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.6) !important;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) !important;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 
 html.dark .desktop-nav,
@@ -227,7 +227,7 @@ html.dark .desktop-nav a,
 
 html.dark .desktop-nav a:hover,
 [data-theme="dark"] .desktop-nav a:hover {
-  color: #34d399;
+  color: #6FB396;
   background: var(--hover-background);
 }
 
@@ -2291,25 +2291,24 @@ html.dark .hero h1 span.gradient,
   gap: 6px;
   min-height: 40px;
   padding: 0 18px;
-  border: 0;
-  border-radius: var(--radius-full, 999px);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md, 8px);
   background: var(--primary);
   color: #ffffff;
   font-weight: 600;
   font-size: 14px;
+  letter-spacing: -0.01em;
   text-decoration: none;
   cursor: pointer;
   white-space: nowrap;
   vertical-align: middle;
-  box-shadow: 0 2px 6px rgba(6, 95, 70, 0.2);
-  transition: all 0.15s ease;
-  will-change: transform;
+  box-shadow: 0 1px 2px rgba(28, 25, 23, 0.08);
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
 }
 
 .btn:hover {
   background: var(--primary-hover);
-  box-shadow: 0 4px 12px rgba(6, 95, 70, 0.25);
-  transform: translateY(-1px);
+  box-shadow: 0 2px 6px rgba(28, 25, 23, 0.12);
 }
 
 .btn:active {
@@ -2369,14 +2368,13 @@ html.dark .hero h1 span.gradient,
 }
 
 .btn.clay {
-  background: linear-gradient(135deg, #c2410c 0%, #ea580c 100%);
-  box-shadow: 0 2px 6px rgba(194, 65, 12, 0.25);
+  background: var(--clay);
+  box-shadow: 0 1px 2px rgba(28, 25, 23, 0.1);
 }
 
 .btn.clay:hover {
-  background: linear-gradient(135deg, #9a3412 0%, #c2410c 100%);
-  box-shadow: 0 4px 14px rgba(194, 65, 12, 0.32);
-  transform: translateY(-1px);
+  background: var(--accent-hover);
+  box-shadow: 0 2px 6px rgba(28, 25, 23, 0.14);
 }
 
 .btn.clay:active {
@@ -2520,11 +2518,11 @@ html.dark .hero h1 span.gradient,
   display: flex;
   flex-direction: column;
   height: 100%;
-  border-radius: var(--radius-md, 16px);
+  border-radius: var(--radius-md, 8px);
   background: var(--surface, #fff);
   overflow: hidden;
-  box-shadow: 0 1px 4px rgba(0,0,0,0.08);
-  transition: box-shadow 0.2s ease, transform 0.2s ease;
+  box-shadow: var(--shadow-sm);
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
   border: 1px solid var(--line);
   text-decoration: none;
   color: var(--ink);
@@ -2535,8 +2533,8 @@ html.dark .hero h1 span.gradient,
 
 .card:hover,
 .place-card-interactive:hover {
-  box-shadow: 0 4px 20px rgba(0,0,0,0.12);
-  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+  border-color: var(--input-border);
 }
 
 .trail-card {
@@ -2544,16 +2542,13 @@ html.dark .hero h1 span.gradient,
   word-break: break-word;
   overflow-wrap: break-word;
   overflow: hidden;
-  transition: transform var(--motion-normal) var(--ease-standard),
-              box-shadow var(--motion-normal) var(--ease-standard),
+  transition: box-shadow var(--motion-fast) var(--ease-standard),
               border-color var(--motion-fast) ease !important;
-  will-change: transform;
 }
 
 .trail-card:hover {
-  transform: translateY(-4px) !important;
-  box-shadow: 0 12px 28px -4px rgba(15, 23, 42, 0.12) !important;
-  border-color: #cbd5e1 !important;
+  box-shadow: var(--shadow-md) !important;
+  border-color: var(--input-border) !important;
 }
 
 /* Modern Web Guidance (defer-rendering-heavy-content & css-containment):

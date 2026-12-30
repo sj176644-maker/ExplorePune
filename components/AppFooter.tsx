@@ -25,8 +25,8 @@ export default function AppFooter() {
               <strong style={{ fontSize: 17, color: 'var(--ink)', fontWeight: 850, letterSpacing: '-0.02em' }}>
                 Explore<span style={{ color: 'var(--primary)' }}> Pune</span>
               </strong>
-              <span style={{ fontSize: 11, color: 'var(--clay)', fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
-                {isMr ? 'पुण्यनगरी • सह्याद्री' : 'Heritage & Trails'}
+              <span style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 500, letterSpacing: '0.01em' }}>
+                {isMr ? 'पुणे व सह्याद्री मार्गदर्शक' : 'Heritage & trails'}
               </span>
             </div>
           </div>
@@ -38,15 +38,16 @@ export default function AppFooter() {
           <p style={{ margin: '8px 0 0', fontSize: 13, color: 'var(--ink-secondary)', fontWeight: 500 }}>
             {isMr ? (
               <>
+                संपादन व संशोधन:{' '}
                 <strong style={{ color: 'var(--ink)', fontFamily: 'var(--deva)' }}>सुरज ढोक</strong>,{' '}
                 <strong style={{ color: 'var(--ink)', fontFamily: 'var(--deva)' }}>साहिल जाधव</strong> आणि{' '}
-                <strong style={{ color: 'var(--ink)', fontFamily: 'var(--deva)' }}>ईशान काकडे</strong> यांनी पुणेकरांसाठी व पर्यटकांसाठी प्रेमाने साकारले ❤️
+                <strong style={{ color: 'var(--ink)', fontFamily: 'var(--deva)' }}>ईशान काकडे</strong>.
               </>
             ) : (
               <>
-                Crafted with ❤️ by <strong style={{ color: 'var(--ink)' }}>Suraj Dhok</strong>,{' '}
-                <strong style={{ color: 'var(--ink)' }}>Sahil Jadhav</strong> &{' '}
-                <strong style={{ color: 'var(--ink)' }}>Ishan Kakade</strong> for Pune Explorers.
+                Published by <strong style={{ color: 'var(--ink)' }}>Suraj Dhok</strong>,{' '}
+                <strong style={{ color: 'var(--ink)' }}>Sahil Jadhav</strong> &amp;{' '}
+                <strong style={{ color: 'var(--ink)' }}>Ishan Kakade</strong> · Explore Pune Heritage Initiative.
               </>
             )}
           </p>
