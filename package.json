@@ -27,7 +27,7 @@
     "maplibre-gl": "^6.15.0",
     "mp4-muxer": "^5.2.2",
     "next": "^16.4.6",
-    "nodemailer": "^10.1.7",
+    "nodemailer": "^10.6.3",
     "qrcode": "^1.5.4",
     "react": "19.3.0",
     "react-dom": "19.3.0",
